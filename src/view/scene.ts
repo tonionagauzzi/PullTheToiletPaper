@@ -19,6 +19,8 @@ import { createCamera, fitCamera } from './camera'
 
 const WALL_COLOR = '#DFF1F7'
 const LIGHT_COLOR = '#FFFFFF'
+// 無彩色にすると、水色の壁の前で垂れた紙が灰色に見える
+const GROUND_LIGHT_COLOR = '#F6FDFF'
 
 const FLOOR_COLOR = '#CDE5EE'
 const FLOOR_WIDTH = 10
@@ -76,9 +78,9 @@ function createFloor(): Object3D {
 }
 
 function createLights(): Object3D[] {
-  const directional = new DirectionalLight(LIGHT_COLOR, 2)
-  directional.position.set(-0.5, 1.2, 1)
-  return [new HemisphereLight(LIGHT_COLOR, WALL_COLOR, 1.8), directional]
+  const directional = new DirectionalLight(LIGHT_COLOR, 0.85)
+  directional.position.set(-0.3, 1.7, 1)
+  return [new HemisphereLight(LIGHT_COLOR, GROUND_LIGHT_COLOR, 2.28), directional]
 }
 
 function createHolder(): Object3D {
