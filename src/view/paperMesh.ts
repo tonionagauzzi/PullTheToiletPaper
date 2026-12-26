@@ -2,7 +2,7 @@ import { DoubleSide, Mesh, MeshLambertMaterial, type Object3D, PlaneGeometry } f
 import { PAPER_WIDTH } from '../config'
 import type { Vec3 } from '../logic/paper'
 
-const PAPER_COLOR = '#FFFFFF'
+export const PAPER_COLOR = '#FFFFFF'
 
 export function createPaperMesh(): { readonly object: Object3D; update(rows: readonly Vec3[]): void } {
   const object = new Mesh(

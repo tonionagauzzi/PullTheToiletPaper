@@ -1,9 +1,9 @@
 import { BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshLambertMaterial, type Object3D } from 'three'
 import { CORE_RADIUS, PAPER_WIDTH, ROLL_HEIGHT } from '../config'
 import { radiusAt, rotationAt } from '../logic/roll'
+import { PAPER_COLOR } from './paperMesh'
 
 const SEGMENTS = 48
-const PAPER_COLOR = '#FFFFFF'
 const CORE_LENGTH = 0.116
 const CORE_COLOR = '#C9A27A'
 // 間隔が等しいと、速く回したときに逆回転に見えやすい。0 度は紙の出口で、線を置くと紙の継ぎ目に見える
