@@ -1,4 +1,5 @@
 import './style.css'
+import { createLengthLabel } from './hud/lengthLabel'
 import { attachPointer, suppressBrowserGestures } from './input/pointer'
 import { FrameLoop } from './logic/frame'
 import { radiusAt } from './logic/roll'
@@ -16,6 +17,7 @@ const paper = new Strip()
 const session = new Session(paper)
 const rollMesh = createRollMesh()
 const paperMesh = createPaperMesh()
+const label = createLengthLabel(document.querySelector<HTMLElement>('#length')!)
 stage.scene.add(rollMesh.object, paperMesh.object)
 
 const viewport = () => ({ camera: stage.camera, width: canvas.clientWidth, height: canvas.clientHeight })
@@ -24,6 +26,7 @@ let plane: DragPlane | null = null
 function draw(): void {
   rollMesh.update(session.remaining)
   paperMesh.update(paper.rows())
+  label.update(session.pulled)
   stage.render()
 }
 
