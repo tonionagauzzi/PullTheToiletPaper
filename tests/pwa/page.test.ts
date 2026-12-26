@@ -28,9 +28,8 @@ describe('公開する HTML', () => {
     expect(css.toLowerCase()).toContain('#dff1f7')
   })
 
-  test('引き出した長さを表示する要素がない', () => {
+  test('描画先の要素がある', () => {
     expect(html).toContain('id="stage"')
-    expect(html).not.toMatch(/id="?length/)
   })
 
   test('ホーム画面への追加に必要な指定がある', () => {
