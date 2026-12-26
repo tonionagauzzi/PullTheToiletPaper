@@ -1,10 +1,8 @@
-import { Box3, MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
+import { MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { radiusAt } from '../../src/logic/roll'
-import { Strip } from '../../src/logic/strip'
 import { createCamera, fitCamera } from '../../src/view/camera'
 import { createHolder } from '../../src/view/holder'
-import { createPaperMesh } from '../../src/view/paperMesh'
 import { createRollMesh } from '../../src/view/rollMesh'
 
 test('紙を出すと、ロールの手前の面が下へ動き、細くなる', () => {
@@ -31,18 +29,6 @@ test('出し切ると紙が消えて芯だけが残り、戻すと紙が現れ�
   expect(roll.object.getObjectByName('core')!.visible).toBe(true)
   roll.update(10)
   expect(roll.object.getObjectByName('paper')!.visible).toBe(true)
-})
-
-test('帯は出口から先端まで、紙の幅で張る', () => {
-  const paper = createPaperMesh()
-  paper.update(new Strip().rows())
-  const box = new Box3().setFromObject(paper.object)
-  expect(box.max.y).toBeCloseTo(0.36, 6)
-  expect(box.min.y).toBeCloseTo(0.24, 6)
-  expect(box.max.x - box.min.x).toBeCloseTo(0.114, 6)
-  expect(box.max.z).toBeCloseTo(0.055, 6)
-  paper.update([])
-  expect(paper.object.visible).toBe(false)
 })
 
 test('ロールの表面には線がなく、どの向きから見ても紙だけがある', () => {

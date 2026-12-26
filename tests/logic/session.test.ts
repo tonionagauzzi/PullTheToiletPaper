@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Paper, PaperStep, Vec3 } from '../../src/logic/paper'
 import { Session } from '../../src/logic/session'
-import { Strip } from '../../src/logic/strip'
 
 class FakePaper implements Paper {
   settled = true
@@ -9,10 +8,17 @@ class FakePaper implements Paper {
   resets = 0
   steps: PaperStep[] = []
   rows(): readonly Vec3[] { return [] }
-  grab(): void {}
-  demand(): number { return this.wants }
+  grab(_point: Vec3): void {}
+  demand(_hand: Vec3): number { return this.wants }
   advance(step: PaperStep): void { this.steps.push(step) }
   reset(): void { this.resets++ }
+}
+
+class StraightPaper extends FakePaper {
+  private held = 0
+  override grab(at: Vec3): void { this.held = 0.36 - at.y }
+  override demand(hand: Vec3): number { return Math.max(0, 0.36 - hand.y - this.held) }
+  override advance(step: PaperStep): void { this.held += step.feed }
 }
 
 const point: Vec3 = { x: 0, y: 0.3, z: 0.055 }
@@ -59,7 +65,7 @@ describe('引く', () => {
   })
 
   test('指を大きく下げると、1 刻みの上限で出続け、指に追いつくまで止まらない', () => {
-    const session = new Session(new Strip())
+    const session = new Session(new StraightPaper())
     session.grab(point)
     session.moveHand({ x: 0, y: -0.4, z: 0.178 })
     for (let step = 1; step <= 21; step++) {
@@ -71,7 +77,7 @@ describe('引く', () => {
   })
 
   test('大きく下げる操作を繰り返すと、残りがなくなるまで出る', () => {
-    const session = new Session(new Strip())
+    const session = new Session(new StraightPaper())
     for (let drag = 1; drag <= 14; drag++) {
       session.grab(point)
       session.moveHand({ x: 0, y: -0.4, z: 0.178 })

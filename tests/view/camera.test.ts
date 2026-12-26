@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
-import { Strip } from '../../src/logic/strip'
+import { Cloth } from '../../src/logic/cloth'
 import { createCamera, fitCamera } from '../../src/view/camera'
 
 const STATUS_BAR_HEIGHT = 0.08
@@ -49,9 +49,14 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
   })
 
   test.each([9.3, 5, 0.01])('残り %d m のとき、垂れた紙の下端は画面の下の外にある', (remaining) => {
-    const strip = new Strip()
-    strip.advance({ feed: 10 - remaining, remaining, hand: null })
-    const { y, z } = strip.rows().at(-1)!
+    const cloth = new Cloth()
+    for (let left = 10; left > remaining; ) {
+      const feed = Math.min(0.02, left - remaining)
+      left -= feed
+      cloth.advance({ feed, remaining: left, hand: null })
+    }
+    for (let step = 0; step < 240; step++) cloth.advance({ feed: 0, remaining, hand: null })
+    const { y, z } = cloth.rows().at(-1)!
     for (const x of [-0.057, 0.057]) expect(at(x, y, z).y).toBeGreaterThan(1.1)
   })
 

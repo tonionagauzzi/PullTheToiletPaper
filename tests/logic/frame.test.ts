@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { Cloth } from '../../src/logic/cloth'
 import { FrameLoop, Stepper } from '../../src/logic/frame'
 import { Session } from '../../src/logic/session'
-import { Strip } from '../../src/logic/strip'
 
 describe('経過時間を刻みに分ける', () => {
   test('60 fps では 1 フレームに 2 回進める', () => {
@@ -24,7 +24,7 @@ describe('経過時間を刻みに分ける', () => {
 })
 
 test.each([8, 16, 1000 / 60, 33])('%d ms 間隔でも、出た長さは約 0.377 m になる', (interval) => {
-  const session = new Session(new Strip())
+  const session = new Session(new Cloth())
   const stepper = new Stepper()
   const duration = 0.528
   session.grab({ x: 0, y: 0.3, z: 0.055 })

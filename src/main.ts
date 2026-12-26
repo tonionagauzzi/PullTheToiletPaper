@@ -1,9 +1,9 @@
 import './style.css'
 import { attachPointer, suppressBrowserGestures } from './input/pointer'
+import { Cloth } from './logic/cloth'
 import { FrameLoop } from './logic/frame'
 import { radiusAt } from './logic/roll'
 import { Session } from './logic/session'
-import { Strip } from './logic/strip'
 import { registerServiceWorker } from './pwa/update'
 import { createPaperMesh } from './view/paperMesh'
 import { DragPlane, pickPaper } from './view/picker'
@@ -12,10 +12,10 @@ import { createStage } from './view/scene'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
 const stage = createStage(canvas)
-const paper = new Strip()
+const paper = new Cloth()
 const session = new Session(paper)
 const rollMesh = createRollMesh()
-const paperMesh = createPaperMesh()
+const paperMesh = createPaperMesh(paper)
 stage.scene.add(rollMesh.object, paperMesh.object)
 
 const viewport = () => ({ camera: stage.camera, width: canvas.clientWidth, height: canvas.clientHeight })
@@ -23,7 +23,7 @@ let plane: DragPlane | null = null
 
 function draw(): void {
   rollMesh.update(session.remaining)
-  paperMesh.update(paper.rows())
+  paperMesh.update()
   stage.render()
 }
 

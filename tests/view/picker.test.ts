@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
 import { radiusAt } from '../../src/logic/roll'
 import { Session } from '../../src/logic/session'
-import { Strip } from '../../src/logic/strip'
 import { createCamera, fitCamera } from '../../src/view/camera'
 import { DragPlane, pickPaper, toScreen, type Viewport } from '../../src/view/picker'
 import { hang } from '../logic/clothHelpers'
@@ -13,7 +12,7 @@ function viewportOf(width: number, height: number): Viewport {
   return { camera, width, height }
 }
 
-const rows = new Strip().rows()
+const rows = new Cloth().rows()
 const tip = rows[rows.length - 1]
 
 describe.each([[390, 844], [320, 900], [844, 390]])('%d × %d の画面', (width, height) => {
@@ -93,16 +92,21 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
   const viewport = viewportOf(width, height)
 
   function pull(fromY: number, pixels: number): number {
-    const paper = new Strip()
+    const paper = new Cloth()
     const session = new Session(paper)
-    paper.advance({ feed: 1, remaining: 9, hand: null })
+    session.grab(paper.rows()[0])
+    session.moveHand({ x: 0, y: -0.44, z: 0.1 })
+    session.advance(40)
+    session.release(true)
+    session.advance(360)
+    const before = session.pulled
     const start = { x: toScreen({ x: 0, y: 0.1, z: 0.05 }, viewport).x, y: fromY }
-    const grabbed = pickPaper(start, paper.rows(), 0.05, viewport)!
+    const grabbed = pickPaper(start, paper.rows(), radiusAt(session.remaining), viewport)!
     const plane = new DragPlane(grabbed, start, viewport)
     session.grab(grabbed)
     session.moveHand(plane.toWorld({ x: start.x, y: fromY + pixels }, viewport))
     session.advance(120)
-    return session.pulled
+    return session.pulled - before
   }
 
   test('画面のどこでつかんでも、同じ画素数だけ下げれば同じくらい出る', () => {
