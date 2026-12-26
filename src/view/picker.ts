@@ -1,4 +1,4 @@
-import { MathUtils, type PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three'
+import { MathUtils, type PerspectiveCamera, Plane, type Ray, Raycaster, Vector2, Vector3 } from 'three'
 import { DRAG_PLANE_TILT, PAPER_WIDTH, PICK_MARGIN, ROLL_HEIGHT } from '../config'
 import type { ScreenPoint, Vec3 } from '../logic/paper'
 
@@ -12,21 +12,46 @@ export function toScreen(point: Vec3, { camera, width, height }: Viewport): Scre
 export function pickPaper(at: ScreenPoint, rows: readonly Vec3[], radius: number, viewport: Viewport): Vec3 | null {
   if (rows.length === 0 || viewport.width === 0 || viewport.height === 0) return null
 
-  const points = rows.map((row) => toScreen(row, viewport))
-  const top = rollTop(radius, viewport) - PICK_MARGIN
-  const bottom = Math.max(...points.map(({ y }) => y)) + PICK_MARGIN
-  if (at.y < top || at.y > bottom) return null
-
-  const distances = points.map(({ x, y }) => Math.hypot(at.x - x, at.y - y))
+  // 斜めから見ると行が画面で傾くので、行の中心ではなく、触れた横位置での行の高さと比べる
+  const distances = rows.map((row) => Math.abs(at.y - edgesOf(row, viewport).yAt(at.x)))
   const nearest = rows[distances.indexOf(Math.min(...distances))]
-  const left = toScreen({ ...nearest, x: nearest.x - PAPER_WIDTH / 2 }, viewport).x - PICK_MARGIN
-  const right = toScreen({ ...nearest, x: nearest.x + PAPER_WIDTH / 2 }, viewport).x + PICK_MARGIN
-  return at.x >= left && at.x <= right ? nearest : null
+  const { left, right } = edgesOf(nearest, viewport)
+  const top = edgesOf(rollTop(radius, viewport), viewport).yAt(at.x)
+  const bottom = edgesOf(rows[rows.length - 1], viewport).yAt(at.x)
+  const inside =
+    at.x >= left - PICK_MARGIN &&
+    at.x <= right + PICK_MARGIN &&
+    at.y >= top - PICK_MARGIN &&
+    at.y <= bottom + PICK_MARGIN
+  if (inside) return nearest
+  return hitsRollEnd(at, radius, viewport) ? rows[0] : null
 }
 
-function rollTop(radius: number, viewport: Viewport): number {
-  const cameraUp = new Vector3().setFromMatrixColumn(viewport.camera.matrixWorld, 1)
-  return toScreen(cameraUp.multiplyScalar(radius).add(new Vector3(0, ROLL_HEIGHT, 0)), viewport).y
+function edgesOf(center: Vec3, viewport: Viewport): { left: number; right: number; yAt(x: number): number } {
+  const left = toScreen({ ...center, x: center.x - PAPER_WIDTH / 2 }, viewport)
+  const right = toScreen({ ...center, x: center.x + PAPER_WIDTH / 2 }, viewport)
+  return {
+    left: left.x,
+    right: right.x,
+    yAt: (x) => MathUtils.lerp(left.y, right.y, MathUtils.clamp((x - left.x) / (right.x - left.x), 0, 1)),
+  }
+}
+
+function rollTop(radius: number, { camera }: Viewport): Vec3 {
+  const { y, z } = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1).setX(0).setLength(radius)
+  return { x: 0, y: ROLL_HEIGHT + y, z }
+}
+
+function hitsRollEnd(at: ScreenPoint, radius: number, viewport: Viewport): boolean {
+  const x = (Math.sign(viewport.camera.position.x) * PAPER_WIDTH) / 2
+  const hit = rayThrough(at, viewport).intersectPlane(new Plane(new Vector3(1, 0, 0), -x), new Vector3())
+  return hit !== null && Math.hypot(hit.y - ROLL_HEIGHT, hit.z) <= radius
+}
+
+function rayThrough(at: ScreenPoint, { camera, width, height }: Viewport): Ray {
+  const raycaster = new Raycaster()
+  raycaster.setFromCamera(new Vector2((at.x / width) * 2 - 1, 1 - (at.y / height) * 2), camera)
+  return raycaster.ray
 }
 
 export class DragPlane {
@@ -52,11 +77,9 @@ export class DragPlane {
     return this.hand
   }
 
-  private intersect(at: ScreenPoint, { camera, width, height }: Viewport): Vector3 | null {
+  private intersect(at: ScreenPoint, viewport: Viewport): Vector3 | null {
     // 大きさが 0 だと座標が NaN になり、一度渡すと手の位置が元に戻らなくなる
-    if (width === 0 || height === 0) return null
-    const raycaster = new Raycaster()
-    raycaster.setFromCamera(new Vector2((at.x / width) * 2 - 1, 1 - (at.y / height) * 2), camera)
-    return raycaster.ray.intersectPlane(this.plane, new Vector3())
+    if (viewport.width === 0 || viewport.height === 0) return null
+    return rayThrough(at, viewport).intersectPlane(this.plane, new Vector3())
   }
 }

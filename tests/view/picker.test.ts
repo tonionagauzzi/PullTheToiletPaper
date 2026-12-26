@@ -22,11 +22,29 @@ describe.each([[390, 844], [320, 900], [844, 390]])('%d × %d の画面', (width
   })
 
   test('左右は紙の端から 24 px 外側までつかめる', () => {
-    const edge = toScreen({ ...tip, x: 0.057 }, viewport)
-    expect(pick(edge.x + 23, edge.y)).toEqual(tip)
-    expect(pick(edge.x + 25, edge.y)).toBeNull()
-    expect(pick(width - edge.x - 23, edge.y)).toEqual(tip)
-    expect(pick(width - edge.x - 25, edge.y)).toBeNull()
+    const left = toScreen({ ...tip, x: -0.057 }, viewport)
+    const right = toScreen({ ...tip, x: 0.057 }, viewport)
+    expect(pick(left.x - 23, left.y)).toEqual(tip)
+    expect(pick(left.x - 25, left.y)).toBeNull()
+    expect(pick(right.x + 23, right.y)).toEqual(tip)
+    expect(pick(right.x + 25, right.y)).toBeNull()
+  })
+
+  test('紙が画面で傾いて見えても、触れた高さの行を端までつかめる', () => {
+    for (const row of rows) {
+      for (const x of [-0.057, -0.03, 0.03, 0.057]) {
+        const at = toScreen({ ...row, x }, viewport)
+        expect(pick(at.x, at.y)).toEqual(row)
+      }
+    }
+  })
+
+  test('先端の下は、左右の端でも 24 px までつかめる', () => {
+    for (const x of [-0.057, 0.057]) {
+      const at = toScreen({ ...tip, x }, viewport)
+      expect(pick(at.x, at.y + 23)).toEqual(tip)
+      expect(pick(at.x, at.y + 25)).toBeNull()
+    }
   })
 
   test('先端の下も 24 px までつかめ、その先の背景ではつかめない', () => {
@@ -39,6 +57,15 @@ describe.each([[390, 844], [320, 900], [844, 390]])('%d × %d の画面', (width
     const front = toScreen({ x: 0, y: 0.4, z: 0.03 }, viewport)
     expect(pick(front.x, front.y)).toEqual(rows[0])
     expect(pick(front.x, 0)).toBeNull()
+  })
+
+  test('見えている側の端の面に触れると出口の行をつかみ、その外の背景ではつかめない', () => {
+    for (const [y, z] of [[0.36, -0.05], [0.4, 0], [0.4, -0.02]]) {
+      const at = toScreen({ x: 0.057, y, z }, viewport)
+      expect(pick(at.x, at.y)).toEqual(rows[0])
+    }
+    const outside = toScreen({ x: 0.057, y: 0.31, z: -0.05 }, viewport)
+    expect(pick(outside.x + 25, outside.y)).toBeNull()
   })
 
   test('つかんだ瞬間の指は、つかんだ点と同じ位置になる', () => {

@@ -21,7 +21,8 @@ export const WALL_Z = -0.08
 
 export const CAMERA_FOV = 35
 export const CAMERA_PITCH = 25
-export const CAMERA_TARGET = { x: 0, y: 0.2, z: 0.05 }
+export const CAMERA_YAW = 30
+export const CAMERA_TARGET = { x: 0, y: 0.205, z: 0 }
 export const CAMERA_DISTANCE = 0.95
 export const MIN_VISIBLE_WIDTH = 0.24
 export const MAX_PIXEL_RATIO = 2
