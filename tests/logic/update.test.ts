@@ -40,3 +40,11 @@ test('ほかの画面が先に切り替えたときも、手つかずに戻る�
   expect(gate.next(false)).toBe('none')
   expect(gate.next(true)).toBe('reload')
 })
+
+test('遊んでいる間に見つかり、ほかの画面が先に切り替えたら、手つかずに戻ったときは切り替えを頼まずに再読み込みする', () => {
+  const gate = new UpdateGate()
+  gate.find()
+  gate.takeOver()
+  expect(gate.next(false)).toBe('none')
+  expect([gate.next(true), gate.next(true)]).toEqual(['reload', 'none'])
+})
