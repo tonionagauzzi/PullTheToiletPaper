@@ -1,4 +1,4 @@
-import { Box3, Vector3 } from 'three'
+import { Box3, MathUtils, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { Strip } from '../../src/logic/strip'
 import { createPaperMesh } from '../../src/view/paperMesh'
@@ -40,4 +40,16 @@ test('帯は出口から先端まで、紙の幅で張る', () => {
   expect(box.max.z).toBeCloseTo(0.055, 6)
   paper.update([])
   expect(paper.object.visible).toBe(false)
+})
+
+test('最初の状態では、紙の出口から 20 度以内にロールの線がない', () => {
+  const roll = createRollMesh()
+  roll.update(10)
+  roll.object.updateMatrixWorld(true)
+  const lines = roll.object.getObjectByName('paper')!.children
+  expect(lines).toHaveLength(4)
+  for (const line of lines) {
+    const { y, z } = line.getWorldPosition(new Vector3())
+    expect(Math.abs(MathUtils.radToDeg(Math.atan2(y - 0.36, z)))).toBeGreaterThan(20)
+  }
 })

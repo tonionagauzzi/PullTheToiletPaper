@@ -6,8 +6,8 @@ const SEGMENTS = 48
 const PAPER_COLOR = '#FFFFFF'
 const CORE_LENGTH = 0.116
 const CORE_COLOR = '#C9A27A'
-// 間隔が等しいと、速く回したときに逆回転に見えやすい
-const LINE_ANGLES = [0, 70, 160, 250]
+// 間隔が等しいと、速く回したときに逆回転に見えやすい。0 度は紙の出口で、線を置くと紙の継ぎ目に見える
+const LINE_ANGLES = [75, 145, 235, 325]
 const LINE_THICKNESS = 0.01
 const LINE_WIDTH = 0.04
 const LINE_COLOR = '#C3D0D6'
