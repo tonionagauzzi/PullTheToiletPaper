@@ -171,14 +171,11 @@ test('芯だけになるとロールにミシン目がなく、新しいロー�
   expect(paper.rotation.x).toBe(turn)
 })
 
-test.each([10, 5, 0.1])('残り %d m で紙を持ち上げて下ろし、離しても、出口ではロールと紙がつながり、側面の渦も一緒に回る', (remaining) => {
-  const { roll, show, lengthAt } = setup()
+test.each([10, 5, 0.1])('残り %d m で紙を持ち上げて下ろし、離しても、出口ではロールと紙がつながる', (remaining) => {
+  const { show, lengthAt } = setup()
   const { cloth, paper, mesh, top, topLength } = hangingPaper()
   feed(cloth, 10, remaining, 0.02)
   const { normal } = mesh.geometry.attributes
-  const spiral = roll.object.getObjectByName('spiral')!
-  show(remaining)
-  const still = spiral.rotation.x
   cloth.grab(cloth.rows()[5])
   const cycle = 120
   let furthest = 0
@@ -193,7 +190,6 @@ test.each([10, 5, 0.1])('残り %d m で紙を持ち上げて下ろし、離し�
     expect(Math.abs(lengthAt(cloth.exitAngle + JUST_ABOVE) - topLength())).toBeLessThan(0.0001)
     expect(top(2).distanceTo(exit)).toBeLessThan(1e-6)
     expect(new Vector3().fromBufferAttribute(normal, 2).dot(outward)).toBeCloseTo(1, 5)
-    expect(still - spiral.rotation.x).toBeCloseTo(cloth.exitAngle, 6)
   }
   expect(furthest).toBeGreaterThan(2)
   expect(cloth.exitAngle).toBe(0)

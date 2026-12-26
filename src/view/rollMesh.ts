@@ -1,10 +1,8 @@
 import {
-  BufferGeometry,
+  type BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
-  Float32BufferAttribute,
   Group,
-  MathUtils,
   Mesh,
   MeshLambertMaterial,
   type Object3D,
@@ -13,7 +11,7 @@ import {
   Shape,
 } from 'three'
 import { CORE_RADIUS, CORE_THICKNESS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
-import { lengthAtExit, radiusAt, rotationAt } from '../logic/roll'
+import { lengthAtExit, radiusAt } from '../logic/roll'
 import { seamRepeats } from '../logic/seam'
 import { PAPER_COLOR } from './paperMesh'
 import { createSeamTexture } from './seamTexture'
@@ -21,10 +19,6 @@ import { createSeamTexture } from './seamTexture'
 const SEGMENTS = 48
 const CORE_LENGTH = 0.116
 const CORE_COLOR = '#C9A27A'
-const SPIRAL_STEPS = 5 * SEGMENTS
-const SPIRAL_WIDTH = 0.0008
-const SPIRAL_LIFT = 0.0002
-const SPIRAL_COLOR = '#C3D0D6'
 
 export function createRollMesh(): { readonly object: Object3D; update(remaining: number, exitAngle: number): void } {
   const object = new Group()
@@ -32,7 +26,6 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
 
   const seams = createSeamTexture()
   const faceMaterial = new MeshLambertMaterial({ color: PAPER_COLOR })
-  const spiralMaterial = new MeshLambertMaterial({ color: SPIRAL_COLOR })
 
   const paper = new Mesh(
     createSurface(),
@@ -41,14 +34,9 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
   paper.name = 'paper'
 
   const face = new RingGeometry(CORE_RADIUS, ROLL_RADIUS, SEGMENTS).rotateY(Math.PI / 2)
-  const spiral = createSpiral()
   const ends = new Group()
   ends.name = 'ends'
-  const spirals = [1, -1].map((side) => {
-    const mesh = new Mesh(spiral, spiralMaterial)
-    ends.add(createEnd(new Mesh(face, faceMaterial), mesh, side))
-    return mesh
-  })
+  ends.add(...[1, -1].map((side) => createEnd(face, faceMaterial, side)))
 
   object.add(paper, ends, createCore())
 
@@ -63,9 +51,7 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
       seams.repeat.y = seamRepeats(2 * Math.PI * radius)
       paper.rotation.x = -exitAngle
       ends.visible = paper.visible
-      for (const mesh of spirals) mesh.rotation.x = rotationAt(remaining) - exitAngle
       resizeFace(face, radius)
-      trimSpiral(spiral, radius)
     },
   }
 }
@@ -89,15 +75,11 @@ function createCore(): Mesh {
   return core
 }
 
-function createEnd(face: Mesh, spiral: Mesh, side: number): Object3D {
-  face.name = 'end'
-  spiral.name = 'spiral'
-  spiral.position.x = SPIRAL_LIFT
-
-  const end = new Group()
+function createEnd(face: BufferGeometry, material: MeshLambertMaterial, side: number): Mesh {
+  const end = new Mesh(face, material)
+  end.name = 'end'
   end.position.x = (side * PAPER_WIDTH) / 2
   end.scale.x = side
-  end.add(face, spiral)
   return end
 }
 
@@ -112,33 +94,4 @@ function resizeFace(face: BufferGeometry, radius: number): void {
     position.setZ(i, z * scale)
   }
   position.needsUpdate = true
-}
-
-// 紙は外側からなくなるので、芯の側から順に並べないと、描く範囲を縮めても外側が消えない
-function createSpiral(): BufferGeometry {
-  const positions: number[] = []
-  const normals: number[] = []
-  const indices: number[] = []
-  for (let i = 0; i <= SPIRAL_STEPS; i++) {
-    const angle = (-2 * Math.PI * i) / SEGMENTS
-    const outer = spiralRadius(i)
-    for (const radius of [outer - SPIRAL_WIDTH, outer]) {
-      positions.push(0, radius * Math.sin(angle), radius * Math.cos(angle))
-      normals.push(1, 0, 0)
-    }
-    if (i < SPIRAL_STEPS) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
-  }
-  return new BufferGeometry()
-    .setAttribute('position', new Float32BufferAttribute(positions, 3))
-    .setAttribute('normal', new Float32BufferAttribute(normals, 3))
-    .setIndex(indices)
-}
-
-function spiralRadius(step: number): number {
-  return MathUtils.lerp(CORE_RADIUS, ROLL_RADIUS, step / SPIRAL_STEPS)
-}
-
-function trimSpiral(spiral: BufferGeometry, radius: number): void {
-  const progress = MathUtils.inverseLerp(CORE_RADIUS, ROLL_RADIUS, radius)
-  spiral.setDrawRange(0, 6 * Math.floor(progress * SPIRAL_STEPS + 1e-9))
 }

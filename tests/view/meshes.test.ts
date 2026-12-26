@@ -1,23 +1,15 @@
-import { Box3, MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
+import { Box3, MathUtils, type Mesh, type MeshLambertMaterial, type Object3D, Raycaster, Vector3 } from 'three'
 import { expect, test } from 'vitest'
-import { radiusAt, rotationAt } from '../../src/logic/roll'
+import { radiusAt } from '../../src/logic/roll'
 import { createHolder } from '../../src/view/holder'
 import { createRollMesh } from '../../src/view/rollMesh'
 import { cameraOf } from './viewHelpers'
 
-test('紙を出すと、端の面の渦の手前側が下へ動き、ロールが細くなる', () => {
+test('紙を出すと、ロールが細くなる', () => {
   const roll = createRollMesh()
   const paper = roll.object.getObjectByName('paper')!
-  const spiral = roll.object.getObjectByName('spiral')!
-  const front = () => {
-    roll.object.updateMatrixWorld(true)
-    return spiral.localToWorld(new Vector3(0, 0, 0.055))
-  }
   roll.update(10, 0)
-  expect(front().y).toBeCloseTo(0.36, 6)
-  expect(front().z).toBeCloseTo(0.055, 6)
-  roll.update(9.99, 0)
-  expect(front().y).toBeCloseTo(0.3501, 3)
+  expect(paper.scale.y).toBeCloseTo(0.055, 6)
   roll.update(5, 0)
   expect(paper.scale.y).toBeCloseTo(0.0413824, 6)
   expect(paper.scale.z).toBeCloseTo(0.0413824, 6)
@@ -46,34 +38,40 @@ test.each([10, 5, 0.1])('残り %d m のとき、端の面は芯の外側から�
   const radius = radiusAt(remaining)
   expect(hitFromRight(roll.object, 0, 0)).toBeUndefined()
   expect(hitFromRight(roll.object, 0.0185, 0)).toBe('core')
-  expect(['end', 'spiral']).toContain(hitFromRight(roll.object, (0.02 + radius) / 2, 0))
+  expect(hitFromRight(roll.object, (0.02 + radius) / 2, 0)).toBe('end')
   expect(hitFromRight(roll.object, radius + 0.001, 0)).toBeUndefined()
 })
 
-test('左右の端の面の渦はロールの回転に合わせて回り、細くなった紙からはみ出さない', () => {
-  const roll = createRollMesh()
-  const spirals = roll.object.getObjectsByProperty('name', 'spiral') as Mesh[]
-  const [spiral] = spirals
-  expect(spirals).toHaveLength(2)
-  for (const remaining of [10, 7, 3, 0.5]) {
-    roll.update(remaining, 0)
-    roll.object.updateMatrixWorld(true)
-    const angle = rotationAt(remaining)
-    for (const { matrixWorld } of spirals) {
+test('左右の端の面は無地で、面のほかに何も描かれず、紙を出しても持ち上げても回らない', () => {
+  const { object, update } = createRollMesh()
+  for (const [remaining, exitAngle] of [[10, 0], [9.99, 0], [5, 2], [0.5, 0.7]]) {
+    update(remaining, exitAngle)
+    object.updateMatrixWorld(true)
+    const drawn: Mesh[] = []
+    object.getObjectByName('ends')!.traverse((child) => {
+      if ((child as Mesh).isMesh) drawn.push(child as Mesh)
+    })
+    expect(drawn.map(({ name }) => name)).toEqual(['end', 'end'])
+    for (const { geometry, material } of drawn) {
+      expect((material as MeshLambertMaterial).map).toBeNull()
+      expect((material as MeshLambertMaterial).vertexColors).toBe(false)
+      expect(geometry.attributes.color).toBeUndefined()
+    }
+    const middle = (0.02 + radiusAt(remaining)) / 2
+    for (const side of [1, -1]) {
+      for (let degrees = 0; degrees < 360; degrees += 5) {
+        const angle = MathUtils.degToRad(degrees)
+        const from = new Vector3(side, 0.36 + middle * Math.sin(angle), middle * Math.cos(angle))
+        const [first] = new Raycaster(from, new Vector3(-side, 0, 0)).intersectObject(object)
+        expect(first.object.name, `${degrees} 度`).toBe('end')
+        expect(first.point.x).toBeCloseTo(side * 0.057, 6)
+      }
+    }
+    for (const { matrixWorld } of drawn) {
       const front = new Vector3(0, 0, 1).applyMatrix4(matrixWorld)
-      expect(front.y - 0.36).toBeCloseTo(-Math.sin(angle), 6)
-      expect(front.z).toBeCloseTo(Math.cos(angle), 6)
+      expect(front.y).toBeCloseTo(0.36, 6)
+      expect(front.z).toBeCloseTo(1, 6)
     }
-    const { position } = spiral.geometry.attributes
-    const index = spiral.geometry.index!
-    const { start, count } = spiral.geometry.drawRange
-    let outermost = 0
-    for (let i = start; i < Math.min(start + count, index.count); i++) {
-      const vertex = index.getX(i)
-      outermost = Math.max(outermost, Math.hypot(position.getY(vertex), position.getZ(vertex)))
-    }
-    expect(outermost).toBeGreaterThan(radiusAt(remaining) - 0.002)
-    expect(outermost).toBeLessThanOrEqual(radiusAt(remaining) + 1e-6)
   }
 })
 
