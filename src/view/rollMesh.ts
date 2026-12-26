@@ -26,7 +26,7 @@ const SPIRAL_WIDTH = 0.0008
 const SPIRAL_LIFT = 0.0002
 const SPIRAL_COLOR = '#C3D0D6'
 
-export function createRollMesh(): { readonly object: Object3D; update(remaining: number, exitAngle?: number): void } {
+export function createRollMesh(): { readonly object: Object3D; update(remaining: number, exitAngle: number): void } {
   const object = new Group()
   object.position.y = ROLL_HEIGHT
 
@@ -54,7 +54,7 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
 
   return {
     object,
-    update(remaining, exitAngle = 0) {
+    update(remaining, exitAngle) {
       const radius = radiusAt(remaining)
       paper.visible = remaining > 0
       paper.scale.set(1, radius, radius)

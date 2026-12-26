@@ -13,19 +13,19 @@ test('紙を出すと、端の面の渦の手前側が下へ動き、ロール�
     roll.object.updateMatrixWorld(true)
     return spiral.localToWorld(new Vector3(0, 0, 0.055))
   }
-  roll.update(10)
+  roll.update(10, 0)
   expect(front().y).toBeCloseTo(0.36, 6)
   expect(front().z).toBeCloseTo(0.055, 6)
-  roll.update(9.99)
+  roll.update(9.99, 0)
   expect(front().y).toBeCloseTo(0.3501, 3)
-  roll.update(5)
+  roll.update(5, 0)
   expect(paper.scale.y).toBeCloseTo(0.0413824, 6)
   expect(paper.scale.z).toBeCloseTo(0.0413824, 6)
 })
 
 test('ロールの表面には紙のほかに何も重ねず、どの向きから見ても紙だけがある', () => {
   const { object, update } = createRollMesh()
-  update(10)
+  update(10, 0)
   object.updateMatrixWorld(true)
   for (let degrees = 0; degrees < 360; degrees += 5) {
     const outward = new Vector3(0, Math.sin(MathUtils.degToRad(degrees)), Math.cos(MathUtils.degToRad(degrees)))
@@ -42,7 +42,7 @@ function hitFromRight(object: Object3D, y: number, z: number): string | undefine
 
 test.each([10, 5, 0.1])('残り %d m のとき、端の面は芯の外側から紙の表面まで広がり、芯の穴は抜けている', (remaining) => {
   const roll = createRollMesh()
-  roll.update(remaining)
+  roll.update(remaining, 0)
   const radius = radiusAt(remaining)
   expect(hitFromRight(roll.object, 0, 0)).toBeUndefined()
   expect(hitFromRight(roll.object, 0.0185, 0)).toBe('core')
@@ -56,7 +56,7 @@ test('左右の端の面の渦はロールの回転に合わせて回り、細�
   const [spiral] = spirals
   expect(spirals).toHaveLength(2)
   for (const remaining of [10, 7, 3, 0.5]) {
-    roll.update(remaining)
+    roll.update(remaining, 0)
     roll.object.updateMatrixWorld(true)
     const angle = rotationAt(remaining)
     for (const { matrixWorld } of spirals) {
@@ -79,12 +79,12 @@ test('左右の端の面の渦はロールの回転に合わせて回り、細�
 
 test('出し切ると、紙も端の面も消えて芯だけが残り、戻すと現れる', () => {
   const roll = createRollMesh()
-  roll.update(0)
+  roll.update(0, 0)
   expect(hitFromRight(roll.object, 0.0185, 0)).toBe('core')
   expect(roll.object.getObjectByName('core')!.visible).toBe(true)
   expect(roll.object.getObjectByName('paper')!.visible).toBe(false)
   expect(roll.object.getObjectByName('ends')!.visible).toBe(false)
-  roll.update(10)
+  roll.update(10, 0)
   expect(roll.object.getObjectByName('paper')!.visible).toBe(true)
   expect(roll.object.getObjectByName('ends')!.visible).toBe(true)
 })
