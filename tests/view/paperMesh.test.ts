@@ -1,4 +1,4 @@
-import { Box3, Mesh, MeshLambertMaterial } from 'three'
+import { BufferAttribute, Box3, DataTexture, Mesh, MeshLambertMaterial, RepeatWrapping, Triangle, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
 import { createPaperMesh } from '../../src/view/paperMesh'
@@ -76,6 +76,35 @@ test('両面を描き、画面の外と判定されて消えることがない',
   const { mesh } = setup()
   expect((mesh.material as MeshLambertMaterial).side).toBe(2)
   expect(mesh.frustumCulled).toBe(false)
+})
+
+test('ミシン目の模様を紙に貼り、長さの方向に繰り返す', () => {
+  const { mesh } = setup()
+  const map = (mesh.material as MeshLambertMaterial).map as DataTexture
+  expect(map).toBeInstanceOf(DataTexture)
+  expect(map.image.data).toEqual(createSeamTexture().image.data)
+  expect(map.wrapT).toBe(RepeatWrapping)
+  expect(map.version).toBeGreaterThan(0)
+})
+
+test('紙が動くたびに、模様の位置を描画に送り直す', () => {
+  const { cloth, paper, mesh } = setup()
+  const uv = mesh.geometry.attributes.uv as BufferAttribute
+  const { version } = uv
+  cloth.advance({ feed: 0.03, remaining: 9.97, hand: null })
+  paper.update()
+  expect(uv.version).toBeGreaterThan(version)
+})
+
+test('まっすぐ垂れた紙の三角形は、表が手前を向く', () => {
+  const { mesh } = setup()
+  const { index, attributes, drawRange } = mesh.geometry
+  const corner = (i: number) => new Vector3().fromBufferAttribute(attributes.position, index!.getX(i))
+  const triangles = Array.from({ length: drawRange.count / 3 }, (_, i) => new Triangle(corner(i * 3), corner(i * 3 + 1), corner(i * 3 + 2)))
+  // 出口と最初の行は同じ高さにあり、その間の三角形はつぶれて向きがない
+  const visible = triangles.filter((triangle) => triangle.getArea() > 1e-6)
+  expect(visible).toHaveLength(48)
+  for (const triangle of visible) expect(triangle.getNormal(new Vector3()).z).toBeCloseTo(1, 5)
 })
 
 test('ミシン目は紙の端から離れた中央の破線で、濃さは引数で変わる', () => {
