@@ -29,7 +29,7 @@ class FakeContext extends EventTarget {
   created = 0
   started: string[] = []
   edges: [from: string, to: string][] = []
-  gains: FakeParam[] = []
+  gains = new Map<string, FakeParam>()
   noise = this.node('noise', { buffer: null as FakeBuffer | null, loop: false })
   filter = this.node('filter', { type: 'lowpass', frequency: new FakeParam(), Q: new FakeParam() })
   oscillator = this.node('oscillator', { type: 'sine', frequency: new FakeParam() })
@@ -51,6 +51,9 @@ class FakeContext extends EventTarget {
   pathFrom(name: string): string[] {
     return [name, ...this.edges.filter(([from]) => from === name).flatMap(([, to]) => this.pathFrom(to))]
   }
+  gainFrom(name: string): FakeParam {
+    return this.gains.get(this.pathFrom(name).find((node) => this.gains.has(node))!)!
+  }
   createBuffer(_channels: number, length: number, sampleRate: number) { return new FakeBuffer(length, sampleRate) }
   createBufferSource() { return this.count(this.noise) }
   createOscillator() { return this.count(this.oscillator) }
@@ -58,8 +61,9 @@ class FakeContext extends EventTarget {
   createGain() {
     const gain = new FakeParam()
     gain.value = 1
-    this.gains.push(gain)
-    return this.count(this.node(`gain${this.gains.length}`, { gain }))
+    const name = `gain${this.gains.size + 1}`
+    this.gains.set(name, gain)
+    return this.count(this.node(name, { gain }))
   }
   resume() { this.resumes++; return Promise.reject(new Error('操作ではない')) }
   suspend() { this.suspends++; return Promise.reject(new Error('閉じている')) }
@@ -83,7 +87,8 @@ function running() {
   sound.unlock()
   const [context] = contexts
   context.change('running')
-  const [rub, turn] = context.gains
+  const rub = context.gainFrom('noise')
+  const turn = context.gainFrom('oscillator')
   return { sound, context, rub, turn, frequency: context.filter.frequency }
 }
 
@@ -109,7 +114,7 @@ test('鳴り始めた時点では、どちらの音量も 0 である', () => {
 test('こすれる音は、繰り返す雑音を帯域フィルターと音量に通して出力する', () => {
   const { context } = running()
   const { noise, filter } = context
-  expect(context.pathFrom('noise')).toEqual(['noise', 'filter', 'gain1', 'destination'])
+  expect(context.pathFrom('noise')).toEqual(['noise', 'filter', expect.stringMatching('gain'), 'destination'])
   expect(noise.buffer?.sampleRate).toBe(100)
   expect(noise.buffer?.samples).toEqual(new Float32Array(200).fill(0.5))
   expect(noise.loop).toBe(true)
@@ -120,7 +125,7 @@ test('こすれる音は、繰り返す雑音を帯域フィルターと音量�
 test('回る音は、220 Hz の三角波を音量に通して出力する', () => {
   const { context } = running()
   const { oscillator } = context
-  expect(context.pathFrom('oscillator')).toEqual(['oscillator', 'gain2', 'destination'])
+  expect(context.pathFrom('oscillator')).toEqual(['oscillator', expect.stringMatching('gain'), 'destination'])
   expect([oscillator.type, oscillator.frequency.value]).toEqual(['triangle', 220])
   expect(context.started.filter((name) => name === 'oscillator')).toHaveLength(1)
 })
