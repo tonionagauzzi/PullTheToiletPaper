@@ -27,4 +27,15 @@ describe('公開する HTML', () => {
     const css = distFiles().filter((file) => file.endsWith('.css')).map(readDist).join('')
     expect(css.toLowerCase()).toContain('#dff1f7')
   })
+
+  test('ホーム画面への追加に必要な指定がある', () => {
+    const hrefOf = (rel: string) => attributes(html, 'link').find((link) => link.rel === rel)?.href
+    expect(hrefOf('manifest')).toBe(`${BASE}manifest.webmanifest`)
+    expect(hrefOf('apple-touch-icon')).toBe(`${BASE}apple-touch-icon-180x180.png`)
+    expect(hrefOf('icon')).toBe(`${BASE}pwa-192x192.png`)
+    expect(metaContent(html, 'apple-mobile-web-app-title')).toBe('ペーパー')
+    expect(metaContent(html, 'mobile-web-app-capable')).toBe('yes')
+    expect(metaContent(html, 'apple-mobile-web-app-capable')).toBe('yes')
+    expect(metaContent(html, 'apple-mobile-web-app-status-bar-style')).toBe('default')
+  })
 })
