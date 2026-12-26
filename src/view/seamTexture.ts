@@ -15,9 +15,9 @@ const DASH = 5
 const GAP = 3
 const ANISOTROPY = 4
 
-export function createSeamTexture(strength: number = SEAM_STRENGTH): DataTexture {
+export function createSeamTexture(): DataTexture {
   const data = new Uint8Array(WIDTH * HEIGHT * 4).fill(255)
-  const shade = Math.round(255 * (1 - strength))
+  const shade = Math.round(255 * (1 - SEAM_STRENGTH))
   const top = Math.round(HEIGHT * seamRepeats(FIRST_SEAM) - LINE_HEIGHT / 2)
   for (let y = top; y < top + LINE_HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {

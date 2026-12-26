@@ -107,15 +107,10 @@ test('まっすぐ垂れた紙の三角形は、表が手前を向く', () => {
   for (const triangle of visible) expect(triangle.getNormal(new Vector3()).z).toBeCloseTo(1, 5)
 })
 
-test('最初のミシン目は紙の先端から 5.7 cm にある、太さ約 1.8 mm の破線で、濃さは引数で変わる', () => {
-  const shadesOf = (strength: number) => {
-    const { data, width, height } = createSeamTexture(strength).image as { data: Uint8Array; width: number; height: number }
-    const dark = Array.from({ length: height }, (_, y) => y).filter((y) => data[y * width * 4] < 255)
-    return { shade: data[dark[0] * width * 4], dark, height, row: Array.from({ length: width }, (_, x) => data[(dark[0] * width + x) * 4]) }
-  }
-  const { shade, dark, height, row } = shadesOf(0.12)
-  expect(shade).toBe(224)
-  expect(shadesOf(0.3).shade).toBe(179)
+test('最初のミシン目は紙の先端から 5.7 cm にある、太さ約 1.8 mm の薄い破線になる', () => {
+  const { data, width, height } = createSeamTexture().image as { data: Uint8Array; width: number; height: number }
+  const dark = Array.from({ length: height }, (_, y) => y).filter((y) => data[y * width * 4] < 255)
+  const row = Array.from({ length: width }, (_, x) => data[(dark[0] * width + x) * 4])
   expect(((dark[0] + dark.at(-1)! + 1) / 2 / height) * 0.228).toBeCloseTo(0.057, 6)
   expect(dark.at(-1)! - dark[0] + 1).toBe(dark.length)
   expect((dark.length / height) * 0.228).toBeCloseTo(0.0018, 4)

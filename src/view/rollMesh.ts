@@ -29,7 +29,7 @@ const SEGMENTS = 48
 const CORE_LENGTH = 0.116
 const CORE_THICKNESS = 0.003
 const CORE_COLOR = '#C9A27A'
-const SPIRAL_TURNS = 5
+const SPIRAL_STEPS = 5 * SEGMENTS
 const SPIRAL_WIDTH = 0.0008
 const SPIRAL_LIFT = 0.0002
 const SPIRAL_COLOR = '#C3D0D6'
@@ -51,10 +51,13 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
 
   const face = new RingGeometry(CORE_RADIUS, ROLL_RADIUS, SEGMENTS).rotateY(Math.PI / 2)
   const spiral = createSpiral()
-  const spirals = [1, -1].map(() => new Mesh(spiral, spiralMaterial))
   const ends = new Group()
   ends.name = 'ends'
-  ends.add(...spirals.map((mesh, i) => createEnd(new Mesh(face, faceMaterial), mesh, i === 0 ? 1 : -1)))
+  const spirals = [1, -1].map((side) => {
+    const mesh = new Mesh(spiral, spiralMaterial)
+    ends.add(createEnd(new Mesh(face, faceMaterial), mesh, side))
+    return mesh
+  })
 
   object.add(paper, ends, createCore())
 
@@ -123,18 +126,17 @@ function resizeFace(face: BufferGeometry, radius: number): void {
 
 // 巻いた紙は外側からなくなるので、渦は縮めず、芯の側から順に並べて外側だけを描かないようにする
 function createSpiral(): BufferGeometry {
-  const steps = SPIRAL_TURNS * SEGMENTS
   const positions: number[] = []
   const normals: number[] = []
   const indices: number[] = []
-  for (let i = 0; i <= steps; i++) {
+  for (let i = 0; i <= SPIRAL_STEPS; i++) {
     const angle = (-2 * Math.PI * i) / SEGMENTS
     const outer = spiralRadius(i)
     for (const radius of [outer - SPIRAL_WIDTH, outer]) {
       positions.push(0, radius * Math.sin(angle), radius * Math.cos(angle))
       normals.push(1, 0, 0)
     }
-    if (i < steps) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
+    if (i < SPIRAL_STEPS) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
   }
   return new BufferGeometry()
     .setAttribute('position', new Float32BufferAttribute(positions, 3))
@@ -143,10 +145,10 @@ function createSpiral(): BufferGeometry {
 }
 
 function spiralRadius(step: number): number {
-  return MathUtils.lerp(CORE_RADIUS, ROLL_RADIUS, step / (SPIRAL_TURNS * SEGMENTS))
+  return MathUtils.lerp(CORE_RADIUS, ROLL_RADIUS, step / SPIRAL_STEPS)
 }
 
 function trimSpiral(spiral: BufferGeometry, radius: number): void {
-  const progress = (radius - CORE_RADIUS) / (ROLL_RADIUS - CORE_RADIUS)
-  spiral.setDrawRange(0, 6 * Math.floor(progress * SPIRAL_TURNS * SEGMENTS + 1e-9))
+  const progress = MathUtils.inverseLerp(CORE_RADIUS, ROLL_RADIUS, radius)
+  spiral.setDrawRange(0, 6 * Math.floor(progress * SPIRAL_STEPS + 1e-9))
 }
