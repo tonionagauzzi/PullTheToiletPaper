@@ -2,15 +2,12 @@ import {
   Color,
   DirectionalLight,
   HemisphereLight,
-  Mesh,
-  MeshBasicMaterial,
   type Object3D,
   type PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   WebGLRenderer,
 } from 'three'
-import { MAX_PIXEL_RATIO, WALL_Z } from '../config'
+import { MAX_PIXEL_RATIO } from '../config'
 import { createCamera, fitCamera } from './camera'
 import { createHolder } from './holder'
 
@@ -18,10 +15,6 @@ const WALL_COLOR = '#DFF1F7'
 const LIGHT_COLOR = '#FFFFFF'
 // 無彩色にすると、水色の壁の前で垂れた紙が灰色に見える
 const GROUND_LIGHT_COLOR = '#F6FDFF'
-
-const FLOOR_COLOR = '#CDE5EE'
-const FLOOR_WIDTH = 10
-const FLOOR_FRONT_Z = 2
 
 export interface Stage {
   readonly scene: Scene
@@ -35,9 +28,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
 
   const camera = createCamera()
-  const scene = new Scene()
-  scene.background = new Color(WALL_COLOR)
-  scene.add(createFloor(), createHolder(), ...createLights())
+  const scene = createScene()
 
   return {
     scene,
@@ -54,14 +45,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   }
 }
 
-function createFloor(): Object3D {
-  const depth = FLOOR_FRONT_Z - WALL_Z
-  const floor = new Mesh(
-    new PlaneGeometry(FLOOR_WIDTH, depth).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ color: FLOOR_COLOR }),
-  )
-  floor.position.z = WALL_Z + depth / 2
-  return floor
+export function createScene(): Scene {
+  const scene = new Scene()
+  scene.background = new Color(WALL_COLOR)
+  scene.add(createHolder(), ...createLights())
+  return scene
 }
 
 function createLights(): Object3D[] {
