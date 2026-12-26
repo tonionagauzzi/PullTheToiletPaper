@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-const DIST = join(import.meta.dirname, '../../dist')
+const ROOT = join(import.meta.dirname, '../..')
+const DIST = join(ROOT, 'dist')
 
 // 設定ファイルから読み込むと、設定の誤りをテストで見つけられなくなる
 export const BASE = '/PullTheToiletPaper/'
@@ -28,4 +29,9 @@ export function attributes(html: string, tag: string): Record<string, string>[] 
 
 export function metaContent(html: string, name: string): string | undefined {
   return attributes(html, 'meta').find((meta) => meta.name === name)?.content
+}
+
+export function pngSize(path: string): { width: number; height: number } {
+  const png = readFileSync(join(ROOT, path))
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
