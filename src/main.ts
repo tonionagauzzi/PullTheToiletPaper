@@ -2,9 +2,11 @@ import './style.css'
 import { attachPointer, suppressBrowserGestures } from './input/pointer'
 import { Cloth } from './logic/cloth'
 import { FrameLoop } from './logic/frame'
+import { FrameMeter } from './logic/meter'
 import { radiusAt } from './logic/roll'
 import { Session } from './logic/session'
 import { registerServiceWorker } from './pwa/update'
+import { createDebugLabel, formatReport } from './view/debugLabel'
 import { createPaperMesh } from './view/paperMesh'
 import { DragPlane, pickPaper } from './view/picker'
 import { createRollMesh } from './view/rollMesh'
@@ -27,12 +29,19 @@ function draw(): void {
   stage.render()
 }
 
+const meter = new FrameMeter()
+const showDebug = new URLSearchParams(location.search).has('debug') ? createDebugLabel(document.body) : null
+
 const loop = new FrameLoop(
   (callback) => requestAnimationFrame(callback),
   (id) => cancelAnimationFrame(id),
   (steps) => {
+    const start = performance.now()
     session.advance(steps)
+    const report = meter.record(start, performance.now() - start)
+    if (report) showDebug?.(formatReport(report, paper.rowCount))
     draw()
+    if (session.idle) meter.pause()
     return !session.idle
   },
 )
@@ -62,8 +71,12 @@ new ResizeObserver(() => {
 }).observe(canvas)
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) loop.sleep()
-  else loop.wake()
+  if (document.hidden) {
+    loop.sleep()
+    meter.pause()
+  } else {
+    loop.wake()
+  }
 })
 
 // 隠れている間に描画の資源を失うと、ループが止まったままでは画面が空になる

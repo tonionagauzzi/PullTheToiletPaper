@@ -47,3 +47,5 @@ export const MAX_PIXEL_RATIO = 2
 
 export const PICK_MARGIN = 24
 export const DRAG_PLANE_TILT = 10
+
+export const REPORT_INTERVAL = 500
