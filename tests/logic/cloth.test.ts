@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { Cloth, type ClothSettings } from '../../src/logic/cloth'
-import { expectOutsideObstacles, feed, rest, stretchOf, surfaceOf } from './clothHelpers'
+import { Session } from '../../src/logic/session'
+import { expectOutsideObstacles, feed, hang, rest, stretchOf, surfaceOf } from './clothHelpers'
 
 describe('垂れる', () => {
   test('最初はロールの手前側から 0.12 m、まっすぐ垂れて静かにしている', () => {
@@ -63,8 +64,8 @@ describe('引き出し続ける', () => {
   test('行は 0.02 m おきに抜けも重複もなく並び、80 行を超えた分は先端側から外れる', () => {
     const cloth = new Cloth()
     let tip = 0
-    for (let remaining = 10; remaining > 5; remaining -= 0.02) {
-      cloth.advance({ feed: 0.02, remaining, hand: null })
+    for (let step = 1; step <= 250; step++) {
+      cloth.advance({ feed: 0.02, remaining: 10 - step * 0.02, hand: null })
       const { lengths, lines } = surfaceOf(cloth)
       for (let line = 2; line < lines; line++) expect(lengths[line - 1] - lengths[line]).toBeCloseTo(0.02, 5)
       expect(lengths[lines - 1]).toBeGreaterThanOrEqual(tip)
@@ -73,6 +74,57 @@ describe('引き出し続ける', () => {
     rest(cloth, 5, 240)
     expect(cloth.rowCount).toBe(80)
     expect(tip).toBeGreaterThan(3)
+  })
+
+  test('行の上限に達しても、上限を超えず、値が壊れない', () => {
+    const cloth = new Cloth({ maxRows: 20 })
+    let most = 0
+    for (let step = 1; step <= 200; step++) {
+      const remaining = 10 - step * 0.03
+      cloth.advance({ feed: 0.03, remaining, hand: null })
+      most = Math.max(most, cloth.rowCount)
+      expectOutsideObstacles(cloth, remaining)
+    }
+    expect(most).toBe(20)
+  })
+
+  test('速く出し続けても、出口のすぐ下の紙はたるまない', () => {
+    const cloth = new Cloth()
+    for (let step = 1; step <= 240; step++) {
+      cloth.advance({ feed: 0.03, remaining: 10 - step * 0.03, hand: null })
+      if (step < 120) continue
+      const { at, lengths } = surfaceOf(cloth)
+      const [, exitY, exitZ] = at(0, 2)
+      const [, y, z] = at(5, 2)
+      expect(lengths[0] - lengths[5] - Math.hypot(y - exitY, z - exitZ)).toBeLessThan(0.005)
+    }
+  })
+})
+
+describe('ぶつかる', () => {
+  test('長く垂れた紙を前後に大きく振っても、壁を突き抜けない', () => {
+    const cloth = new Cloth()
+    const session = new Session(cloth)
+    hang(cloth, session)
+    session.grab(cloth.rows()[12])
+    for (let step = 1; step <= 240; step++) {
+      session.moveHand({ x: 0, y: 0.12, z: 0.3 + 0.3 * Math.cos(step / 15) })
+      session.advance(1)
+      expectOutsideObstacles(cloth, session.remaining)
+    }
+  })
+
+  test('ロールの上で前後に振っても、紙はロールの奥へ回り込まない', () => {
+    const cloth = new Cloth()
+    const session = new Session(cloth)
+    session.grab(cloth.rows()[5])
+    for (let step = 1; step <= 240; step++) {
+      session.moveHand({ x: 0, y: 0.5, z: 0.1 + 0.2 * Math.cos(step / 12) })
+      session.advance(1)
+      for (const [, y, z] of surfaceOf(cloth).all) {
+        if (y > 0.36) expect(z).toBeGreaterThanOrEqual(0)
+      }
+    }
   })
 })
 

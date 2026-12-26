@@ -21,7 +21,7 @@ import {
   TIME_STEP,
   WALL_Z,
 } from '../config'
-import type { PaperStep, PaperSurface, Vec3 } from './paper'
+import type { Paper, PaperStep, PaperSurface, Vec3 } from './paper'
 import { radiusAt } from './roll'
 
 export interface ClothSettings {
@@ -44,18 +44,21 @@ const WRAPPED_ROWS = 3
 const LAST_ROW = Math.round((HANGING_LENGTH + ROLL_LENGTH) / ROW_SPACING)
 const BACK_Z = WALL_Z + SURFACE_GAP
 
-export class Cloth implements PaperSurface {
+export class Cloth implements Paper, PaperSurface {
   private readonly settings: ClothSettings
   private readonly capacity: number
   private readonly columnSpacing: number
   private readonly positions: Float32Array
   private readonly previous: Float32Array
   private readonly inverseMass: Float32Array
+  private readonly heldOffsets: Float32Array
+  private readonly heldAt = { x: 0, y: 0, z: 0 }
   private remaining = ROLL_LENGTH
   private tip = 0
   private exitRow = 0
   private topRow = 0
   private heldRow = -1
+  private heldFloor = 0
   private quietSteps = 0
 
   constructor(settings: Partial<ClothSettings> = {}) {
@@ -66,6 +69,7 @@ export class Cloth implements PaperSurface {
     this.positions = new Float32Array(this.capacity * columns * 3)
     this.previous = new Float32Array(this.capacity * columns * 3)
     this.inverseMass = new Float32Array(this.capacity)
+    this.heldOffsets = new Float32Array(columns * 3)
     this.reset()
   }
 
@@ -129,11 +133,43 @@ export class Cloth implements PaperSurface {
     return line
   }
 
+  grab(point: Vec3): void {
+    const { columns } = this.settings
+    const { positions, heldOffsets } = this
+    let nearest = Infinity
+    this.rows().forEach(({ x, y, z }, i) => {
+      const distance = Math.hypot(x - point.x, y - point.y, z - point.z)
+      if (distance >= nearest) return
+      nearest = distance
+      this.heldRow = this.exitRow - i
+    })
+    if (this.heldRow < 0) return
+    const from = this.offsetOf(this.heldRow)
+    for (let i = 0; i < columns * 3; i += 3) {
+      heldOffsets[i] = positions[from + i] - point.x
+      heldOffsets[i + 1] = positions[from + i + 1] - point.y
+      heldOffsets[i + 2] = positions[from + i + 2] - point.z
+    }
+    this.heldFloor = Math.min(0, point.z)
+    this.heldAt.x = point.x
+    this.heldAt.y = point.y
+    this.heldAt.z = point.z
+    this.quietSteps = 0
+  }
+
+  demand(hand: Vec3, remaining: number): number {
+    if (this.heldRow < 0) return 0
+    const surface = radiusAt(remaining) + SURFACE_GAP
+    const reach = pathLength(hand.x, hand.y - ROLL_HEIGHT, this.frontOf(hand.y, hand.z, surface), surface)
+    return Math.max(0, reach - this.distanceOf(this.heldRow))
+  }
+
   advance({ feed, remaining, hand }: PaperStep): void {
     this.remaining = remaining
     if (!hand) this.heldRow = -1
     this.predict()
     this.feedRows(feed)
+    if (hand) this.moveHeldRow(hand)
     this.dropHiddenRows()
     for (let i = 0; i < this.settings.iterations; i++) {
       this.solveConstraints(i % 2 === 0)
@@ -340,13 +376,63 @@ export class Cloth implements PaperSurface {
     }
   }
 
-  private limitReach(): void {
-    if (this.remaining === 0) return
+  private frontOf(y: number, z: number, surface: number): number {
+    const height = y - ROLL_HEIGHT
+    if (height < -surface) return Math.max(z, this.heldFloor, BACK_Z)
+    const front = Math.abs(height) < surface ? Math.sqrt(surface ** 2 - height ** 2) : 0
+    return Math.max(z, front)
+  }
+
+  private moveHeldRow(hand: Vec3): void {
+    if (this.heldRow < 0) return
     const surface = this.surface()
-    for (let row = this.tip; row <= this.exitRow; row++) {
-      const limit = this.distanceOf(row)
-      for (let c = 0; c < this.settings.columns; c++) {
-        this.keepWithin(row, c, this.columnX(c), ROLL_HEIGHT, surface, limit)
+    let { x, y } = hand
+    let z = this.frontOf(hand.y, hand.z, surface)
+    if (this.remaining > 0) {
+      const reach = pathLength(x, y - ROLL_HEIGHT, z, surface)
+      const length = this.distanceOf(this.heldRow)
+      if (reach > length) {
+        const ratio = length / reach
+        x *= ratio
+        y = ROLL_HEIGHT + (y - ROLL_HEIGHT) * ratio
+        z = surface + (z - surface) * ratio
+      }
+    }
+    // 紙の終わりが離れた瞬間に、遅れていた分を 1 刻みで追いつくと紙が跳ねる
+    const { heldAt } = this
+    const distance = Math.hypot(x - heldAt.x, y - heldAt.y, z - heldAt.z)
+    const furthest = MAX_POINT_SPEED * this.settings.timeStep
+    const ratio = distance > furthest ? furthest / distance : 1
+    x = heldAt.x += (x - heldAt.x) * ratio
+    y = heldAt.y += (y - heldAt.y) * ratio
+    z = heldAt.z += (z - heldAt.z) * ratio
+    const from = this.offsetOf(this.heldRow)
+    for (let c = 0; c < this.settings.columns; c++) {
+      this.positions[from + c * 3] = x + this.heldOffsets[c * 3]
+      this.positions[from + c * 3 + 1] = y + this.heldOffsets[c * 3 + 1]
+      this.positions[from + c * 3 + 2] = this.frontOf(y + this.heldOffsets[c * 3 + 1], z + this.heldOffsets[c * 3 + 2], surface)
+    }
+    this.inverseMass[this.heldRow % this.capacity] = 0
+  }
+
+  private limitReach(): void {
+    const { columns } = this.settings
+    if (this.remaining > 0) {
+      const surface = this.surface()
+      const from = this.heldRow < 0 ? this.tip : this.heldRow + 1
+      for (let c = 0; c < columns; c++) {
+        const x = this.columnX(c)
+        for (let row = this.exitRow; row >= from; row--) this.keepWithin(row, c, x, ROLL_HEIGHT, surface, this.distanceOf(row))
+      }
+    }
+    if (this.heldRow < 0) return
+    const held = this.offsetOf(this.heldRow)
+    for (let c = 0; c < columns; c++) {
+      const x = this.positions[held + c * 3]
+      const y = this.positions[held + c * 3 + 1]
+      const z = this.positions[held + c * 3 + 2]
+      for (let row = this.tip; row <= this.exitRow; row++) {
+        this.keepWithin(row, c, x, y, z, Math.abs(row - this.heldRow) * ROW_SPACING)
       }
     }
   }
@@ -404,4 +490,13 @@ export class Cloth implements PaperSurface {
   private columnX(column: number): number {
     return column * this.columnSpacing - PAPER_WIDTH / 2
   }
+}
+
+// 出口から手までの最短の道のり。直線で測ると、ロールの上や下を回り込むときに紙が足りず伸びる
+function pathLength(x: number, y: number, z: number, surface: number): number {
+  const distance = Math.hypot(y, z)
+  if (distance <= surface) return Math.hypot(x, y, z - surface)
+  const arc = Math.max(0, Math.abs(Math.atan2(y, z)) - Math.acos(surface / distance))
+  const straight = arc > 0 ? Math.sqrt(distance ** 2 - surface ** 2) : Math.hypot(y, z - surface)
+  return Math.hypot(x, arc * surface + straight)
 }
