@@ -9,29 +9,57 @@ class FakeParam {
   cancelScheduledValues(...args: number[]) { this.calls.push(['cancel', ...args]) }
 }
 
+class FakeBuffer {
+  readonly samples: Float32Array
+  readonly sampleRate: number
+  constructor(length: number, sampleRate: number) {
+    this.samples = new Float32Array(length)
+    this.sampleRate = sampleRate
+  }
+  getChannelData() { return this.samples }
+}
+
 class FakeContext extends EventTarget {
   state = 'suspended'
   currentTime = 0
   sampleRate = 100
-  destination = {}
+  destination = { name: 'destination' }
   resumes = 0
   suspends = 0
   created = 0
+  started: string[] = []
+  edges: [from: string, to: string][] = []
   gains: FakeParam[] = []
-  filter = this.node({ frequency: new FakeParam(), Q: new FakeParam() })
-  node<T extends object>(extra: T) {
-    this.created++
-    return { connect: (next: unknown) => next, start() {}, ...extra }
+  noise = this.node('noise', { buffer: null as FakeBuffer | null, loop: false })
+  filter = this.node('filter', { type: 'lowpass', frequency: new FakeParam(), Q: new FakeParam() })
+  oscillator = this.node('oscillator', { type: 'sine', frequency: new FakeParam() })
+  node<T extends object>(name: string, extra: T) {
+    return {
+      name,
+      connect: <N extends { name: string }>(next: N) => {
+        this.edges.push([name, next.name])
+        return next
+      },
+      start: () => { this.started.push(name) },
+      ...extra,
+    }
   }
-  createBuffer(_channels: number, length: number) { return { getChannelData: () => new Float32Array(length) } }
-  createBufferSource() { return this.node({}) }
-  createOscillator() { return this.node({ frequency: new FakeParam() }) }
-  createBiquadFilter() { return this.filter }
+  count<T>(node: T) {
+    this.created++
+    return node
+  }
+  pathFrom(name: string): string[] {
+    return [name, ...this.edges.filter(([from]) => from === name).flatMap(([, to]) => this.pathFrom(to))]
+  }
+  createBuffer(_channels: number, length: number, sampleRate: number) { return new FakeBuffer(length, sampleRate) }
+  createBufferSource() { return this.count(this.noise) }
+  createOscillator() { return this.count(this.oscillator) }
+  createBiquadFilter() { return this.count(this.filter) }
   createGain() {
     const gain = new FakeParam()
     gain.value = 1
     this.gains.push(gain)
-    return this.node({ gain })
+    return this.count(this.node(`gain${this.gains.length}`, { gain }))
   }
   resume() { this.resumes++; return Promise.reject(new Error('操作ではない')) }
   suspend() { this.suspends++; return Promise.reject(new Error('閉じている')) }
@@ -47,7 +75,7 @@ function setup() {
     contexts.push(new FakeContext())
     return contexts.at(-1) as unknown as AudioContext
   }
-  return { sound: new PaperSound(create, () => 0.5), contexts }
+  return { sound: new PaperSound(create, () => 0.75), contexts }
 }
 
 function running() {
@@ -76,6 +104,25 @@ test('最初の操作で 1 つだけ作り、鳴り始めるまで操作のた�
 test('鳴り始めた時点では、どちらの音量も 0 である', () => {
   const { rub, turn } = running()
   expect([rub.value, turn.value]).toEqual([0, 0])
+})
+
+test('こすれる音は、繰り返す雑音を帯域フィルターと音量に通して出力する', () => {
+  const { context } = running()
+  const { noise, filter } = context
+  expect(context.pathFrom('noise')).toEqual(['noise', 'filter', 'gain1', 'destination'])
+  expect(noise.buffer?.sampleRate).toBe(100)
+  expect(noise.buffer?.samples).toEqual(new Float32Array(200).fill(0.5))
+  expect(noise.loop).toBe(true)
+  expect([filter.type, filter.Q.value, filter.frequency.value]).toEqual(['bandpass', 0.7, 900])
+  expect(context.started.filter((name) => name === 'noise')).toHaveLength(1)
+})
+
+test('回る音は、220 Hz の三角波を音量に通して出力する', () => {
+  const { context } = running()
+  const { oscillator } = context
+  expect(context.pathFrom('oscillator')).toEqual(['oscillator', 'gain2', 'destination'])
+  expect([oscillator.type, oscillator.frequency.value]).toEqual(['triangle', 220])
+  expect(context.started.filter((name) => name === 'oscillator')).toHaveLength(1)
 })
 
 test('ノードは最初に作ったものを使い続け、鳴らすたびには作らない', () => {
