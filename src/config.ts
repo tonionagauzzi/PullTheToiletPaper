@@ -32,6 +32,8 @@ export const MAX_POINT_SPEED = 6
 export const SHEAR_STIFFNESS = 0.05
 export const BEND_STIFFNESS = 0.1
 export const SURFACE_GAP = 0.002
+export const EXIT_TIME = 0.05
+export const EXIT_LOWER_TIME = 0.02
 export const SETTLED_SPEED = 0.01
 export const SETTLED_TIME = 0.25
 

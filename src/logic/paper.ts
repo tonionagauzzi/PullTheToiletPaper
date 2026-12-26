@@ -18,5 +18,6 @@ export interface Paper {
 export interface PaperSurface {
   readonly columns: number
   readonly maxLines: number
+  readonly exitAngle: number
   writeSurface(points: Float32Array, lengths: Float32Array): number
 }

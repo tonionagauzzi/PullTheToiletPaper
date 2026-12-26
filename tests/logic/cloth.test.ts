@@ -111,16 +111,19 @@ describe('ぶつかる', () => {
     }
   })
 
-  test('ロールの上で前後に振っても、紙はロールの奥へ回り込まない', () => {
+  test('ロールの上で前後に振っても、紙は出口より奥へ回り込まず、離すとロールの手前へ戻る', () => {
     const { cloth, session } = startSession()
     session.grab(cloth.rows()[5])
     for (let step = 1; step <= 240; step++) {
       session.moveHand({ x: 0, y: 0.5, z: 0.1 + 0.2 * Math.cos(step / 12) })
       session.advance(1)
-      for (const [, y, z] of surfaceOf(cloth).all) {
-        if (y > 0.36) expect(z).toBeGreaterThanOrEqual(0)
-      }
+      const { all, at } = surfaceOf(cloth)
+      const exit = at(0, 2)[2]
+      for (const [, y, z] of all) if (y > 0.36) expect(z).toBeGreaterThan(Math.min(0, exit) - 0.003)
     }
+    session.release(true)
+    session.advance(600)
+    for (const [, , z] of surfaceOf(cloth).all) expect(z).toBeGreaterThan(0.04)
   })
 })
 

@@ -3,6 +3,8 @@ import {
   BEND_STIFFNESS,
   CLOTH_COLUMNS,
   CLOTH_ITERATIONS,
+  EXIT_LOWER_TIME,
+  EXIT_TIME,
   GRAVITY,
   MAX_HANGING_LENGTH,
   MAX_POINT_SPEED,
@@ -57,6 +59,7 @@ export class Cloth implements Paper, PaperSurface {
   private exitRow = 0
   private heldRow = -1
   private heldFloor = 0
+  private currentExitAngle = 0
   private quietSteps = 0
 
   constructor(settings: Partial<ClothSettings> = {}) {
@@ -81,6 +84,10 @@ export class Cloth implements Paper, PaperSurface {
 
   get rowCount(): number {
     return this.exitRow - this.tip + 1
+  }
+
+  get exitAngle(): number {
+    return this.currentExitAngle
   }
 
   get settled(): boolean {
@@ -115,8 +122,8 @@ export class Cloth implements Paper, PaperSurface {
       const radius = radiusAt(this.remaining)
       for (let c = 0; c < columns; c++) {
         points[c * 3] = this.columnX(c)
-        points[c * 3 + 1] = ROLL_HEIGHT
-        points[c * 3 + 2] = radius
+        points[c * 3 + 1] = heightOnRoll(this.exitAngle, radius)
+        points[c * 3 + 2] = depthOnRoll(this.exitAngle, radius)
       }
       lengths[0] = this.distanceOf(0)
       line = 1
@@ -131,7 +138,10 @@ export class Cloth implements Paper, PaperSurface {
     if (this.remaining > 0) {
       // 上端だけをロールに付けると、行を送り出すたびに段差が現れる
       const lift = SURFACE_GAP * (1 - this.distanceOf(this.exitRow) / ROW_SPACING)
-      for (let c = 0; c < columns; c++) points[(columns + c) * 3 + 2] -= lift
+      for (let i = columns * 3; i < columns * 6; i += 3) {
+        points[i + 1] -= lift * Math.sin(this.exitAngle)
+        points[i + 2] -= lift * Math.cos(this.exitAngle)
+      }
     }
     return line
   }
@@ -162,7 +172,9 @@ export class Cloth implements Paper, PaperSurface {
 
   demand(hand: Vec3): number {
     if (this.heldRow < 0) return 0
-    const reach = pathLength(hand.x, hand.y - ROLL_HEIGHT, this.frontOf(hand.y, hand.z), this.surface())
+    const z = this.frontOf(hand.y, hand.z)
+    // 今の出口から測ると、速く持ち上げたとき、出口が追いつくまでの間に紙が出てしまう
+    const reach = this.reachFrom(this.tangentTo(hand.y, z), hand.x, hand.y, z)
     const shortage = reach - this.distanceOf(this.heldRow)
     // 座標の丸め誤差まで紙として出すと、触れただけのロールが手つかずでなくなる
     return shortage > 1e-6 ? shortage : 0
@@ -172,6 +184,7 @@ export class Cloth implements Paper, PaperSurface {
     this.remaining = remaining
     if (!hand) this.heldRow = -1
     this.predict()
+    this.moveExit(hand)
     this.feedRows(feed)
     if (hand) this.moveHeldRow(hand)
     this.dropHiddenRows()
@@ -187,6 +200,7 @@ export class Cloth implements Paper, PaperSurface {
     this.remaining = ROLL_LENGTH
     this.tip = 0
     this.heldRow = -1
+    this.currentExitAngle = 0
     this.exitRow = this.lastFreeRow()
     const surface = this.surface()
     for (let row = 0; row <= this.exitRow; row++) {
@@ -194,6 +208,16 @@ export class Cloth implements Paper, PaperSurface {
     }
     this.wrapRows()
     this.quietSteps = Math.ceil(SETTLED_TIME / this.settings.timeStep)
+  }
+
+  private moveExit(hand: Vec3 | null): void {
+    const held = hand !== null && this.heldRow >= 0 && this.remaining > 0
+    const target = held ? this.tangentTo(hand.y, this.frontOf(hand.y, hand.z)) : 0
+    // 手を速く下ろしたとき、出口が遅れると、手の近くの紙がロールの奥に取り残されて伸びる
+    const time = held && target < this.exitAngle ? EXIT_LOWER_TIME : EXIT_TIME
+    this.currentExitAngle += (target - this.exitAngle) * (1 - Math.exp(-this.settings.timeStep / time))
+    // 近づけるだけでは 0 にならず、紙が静かになったと判断できない
+    if (target === 0 && this.exitAngle < 1e-3) this.currentExitAngle = 0
   }
 
   private predict(): void {
@@ -229,7 +253,7 @@ export class Cloth implements Paper, PaperSurface {
     const { columns } = this.settings
     const { positions, previous } = this
     const lead = this.exitRow
-    const surface = this.surface()
+    const { exitY, exitZ } = this
     const last = this.lastFreeRow()
     for (let row = lead + 1; row <= last; row++) {
       if (this.rowCount >= this.settings.maxRows) this.tip++
@@ -239,12 +263,12 @@ export class Cloth implements Paper, PaperSurface {
       for (let c = 0; c < columns; c++) {
         const to = from + c * 3
         const dx = positions[next + c * 3] - this.columnX(c)
-        const dy = positions[next + c * 3 + 1] - ROLL_HEIGHT
-        const dz = positions[next + c * 3 + 2] - surface
+        const dy = positions[next + c * 3 + 1] - exitY
+        const dz = positions[next + c * 3 + 2] - exitZ
         const speed = feed / Math.max(Math.hypot(dx, dy, dz), 1e-6)
         positions[to] = this.columnX(c) + dx * ratio
-        positions[to + 1] = ROLL_HEIGHT + dy * ratio
-        positions[to + 2] = surface + dz * ratio
+        positions[to + 1] = exitY + dy * ratio
+        positions[to + 2] = exitZ + dz * ratio
         previous[to] = positions[to] - dx * speed
         previous[to + 1] = positions[to + 1] - dy * speed
         previous[to + 2] = positions[to + 2] - dz * speed
@@ -257,8 +281,8 @@ export class Cloth implements Paper, PaperSurface {
   private wrapRows(): void {
     const surface = this.surface()
     for (let row = this.exitRow + 1; row <= this.topRow; row++) {
-      const angle = -this.distanceOf(row) / surface
-      this.placeRow(row, ROLL_HEIGHT + surface * Math.sin(angle), surface * Math.cos(angle))
+      const angle = this.exitAngle - this.distanceOf(row) / surface
+      this.placeRow(row, heightOnRoll(angle, surface), depthOnRoll(angle, surface))
     }
   }
 
@@ -340,15 +364,20 @@ export class Cloth implements Paper, PaperSurface {
 
   private collide(): void {
     const { columns } = this.settings
-    const { positions } = this
+    const { positions, exitY, exitZ } = this
     const surface = this.surface()
+    const furthest = Math.min(0, exitZ)
+    const end = Math.max(this.heldRow, this.tip)
+    const free = this.distanceOf(end)
     for (let row = this.tip; row <= this.exitRow; row++) {
       if (row === this.heldRow) continue
       const from = this.offsetOf(row)
+      // 手の近くまで出口と同じ奥行きを許すと、手を速く下ろしたとき、ロールをまたいだ紙が伸びる
+      const above = row > end ? (furthest * (row - end) * ROW_SPACING) / free : 0
       for (let i = from; i < from + columns * 3; i += 3) {
         const y = positions[i + 1] - ROLL_HEIGHT
         // ロールの奥へ回り込むと、引いても前に戻ってこない
-        const back = y > 0 ? 0 : BACK_Z
+        const back = y > 0 ? above : BACK_Z
         if (positions[i + 2] < back) positions[i + 2] = back
         const z = positions[i + 2]
         const square = y * y + z * z
@@ -360,6 +389,11 @@ export class Cloth implements Paper, PaperSurface {
         }
         positions[i + 1] = ROLL_HEIGHT + (y * surface) / distance
         positions[i + 2] = (z * surface) / distance
+        // 押し出すたびに出口より先へ滑ると、たるんだ紙がロールの裏に垂れる
+        if (y > 0 && positions[i + 2] < furthest) {
+          positions[i + 1] = exitY
+          positions[i + 2] = exitZ
+        }
       }
     }
   }
@@ -372,19 +406,41 @@ export class Cloth implements Paper, PaperSurface {
     return Math.max(z, front)
   }
 
+  // 接点は 2 つある。紙が巻かれた向きに合わない方を選ぶと、紙がロールの手前で折り返して貼り付く
+  private tangentTo(y: number, z: number): number {
+    const height = y - ROLL_HEIGHT
+    if (height <= 0) return 0
+    const surface = this.surface()
+    const beyond = Math.acos(Math.min(1, surface / Math.hypot(height, z)))
+    // 中心の高さを越えた瞬間に接点が上へ飛ぶと、ロールが急に回る
+    return Math.atan2(height, z) + beyond * Math.min(1, height / surface)
+  }
+
+  // 直線で測ると、ロールの上や下を回り込むときに紙が足りず伸びる
+  private reachFrom(angle: number, x: number, y: number, z: number): number {
+    const surface = this.surface()
+    const height = y - ROLL_HEIGHT
+    const distance = Math.hypot(height, z)
+    const direct = Math.hypot(y - heightOnRoll(angle, surface), z - depthOnRoll(angle, surface))
+    if (distance <= surface) return Math.hypot(x, direct)
+    const arc = Math.max(0, Math.abs(Math.atan2(height, z) - angle) - Math.acos(surface / distance))
+    const straight = arc > 0 ? Math.sqrt(distance ** 2 - surface ** 2) : direct
+    return Math.hypot(x, arc * surface + straight)
+  }
+
   private moveHeldRow(hand: Vec3): void {
     if (this.heldRow < 0) return
-    const surface = this.surface()
     let { x, y } = hand
     let z = this.frontOf(hand.y, hand.z)
     if (this.remaining > 0) {
-      const reach = pathLength(x, y - ROLL_HEIGHT, z, surface)
+      const { exitY, exitZ } = this
+      const reach = this.reachFrom(this.exitAngle, x, y, z)
       const length = this.distanceOf(this.heldRow)
       if (reach > length) {
         const ratio = length / reach
         x *= ratio
-        y = ROLL_HEIGHT + (y - ROLL_HEIGHT) * ratio
-        z = surface + (z - surface) * ratio
+        y = exitY + (y - exitY) * ratio
+        z = exitZ + (z - exitZ) * ratio
       }
     }
     // 紙の終わりが離れた瞬間に、遅れていた分を 1 刻みで追いつくと紙が跳ねる
@@ -406,11 +462,11 @@ export class Cloth implements Paper, PaperSurface {
   private limitReach(): void {
     const { columns } = this.settings
     if (this.remaining > 0) {
-      const surface = this.surface()
+      const { exitY, exitZ } = this
       const from = this.heldRow < 0 ? this.tip : this.heldRow + 1
       for (let c = 0; c < columns; c++) {
         const x = this.columnX(c)
-        for (let row = this.exitRow; row >= from; row--) this.keepWithin(row, c, x, ROLL_HEIGHT, surface, this.distanceOf(row))
+        for (let row = this.exitRow; row >= from; row--) this.keepWithin(row, c, x, exitY, exitZ, this.distanceOf(row))
       }
     }
     if (this.heldRow < 0) return
@@ -426,7 +482,7 @@ export class Cloth implements Paper, PaperSurface {
   }
 
   private measureQuiet(feed: number): void {
-    const quiet = feed === 0 && this.heldRow === -1 && this.remaining > 0 && this.isStill()
+    const quiet = feed === 0 && this.heldRow === -1 && this.exitAngle === 0 && this.remaining > 0 && this.isStill()
     this.quietSteps = quiet ? this.quietSteps + 1 : 0
   }
 
@@ -483,16 +539,23 @@ export class Cloth implements Paper, PaperSurface {
     return radiusAt(this.remaining) + SURFACE_GAP
   }
 
+  private get exitY(): number {
+    return heightOnRoll(this.exitAngle, this.surface())
+  }
+
+  private get exitZ(): number {
+    return depthOnRoll(this.exitAngle, this.surface())
+  }
+
   private columnX(column: number): number {
     return column * this.columnSpacing - PAPER_WIDTH / 2
   }
 }
 
-// 直線で測ると、ロールの上や下を回り込むときに紙が足りず伸びる
-function pathLength(x: number, y: number, z: number, surface: number): number {
-  const distance = Math.hypot(y, z)
-  if (distance <= surface) return Math.hypot(x, y, z - surface)
-  const arc = Math.max(0, Math.abs(Math.atan2(y, z)) - Math.acos(surface / distance))
-  const straight = arc > 0 ? Math.sqrt(distance ** 2 - surface ** 2) : Math.hypot(y, z - surface)
-  return Math.hypot(x, arc * surface + straight)
+function heightOnRoll(angle: number, radius: number): number {
+  return ROLL_HEIGHT + radius * Math.sin(angle)
+}
+
+function depthOnRoll(angle: number, radius: number): number {
+  return radius * Math.cos(angle)
 }

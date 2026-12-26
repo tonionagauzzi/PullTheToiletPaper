@@ -48,9 +48,9 @@ describe('つかむ', () => {
     expect(session.fresh).toBe(true)
   })
 
-  test('ロールの上へ持ち上げるときは、表面を回り込む長さを求める', () => {
+  test('ロールの上へ持ち上げるときは、ロールに接する所から指までの長さを求める', () => {
     const { cloth } = grabbed(0)
-    expect(cloth.demand({ x: 0, y: 0.42, z: 0 })).toBeCloseTo(0.0902, 4)
+    expect(cloth.demand({ x: 0, y: 0.42, z: 0 })).toBeCloseTo(Math.sqrt(0.06 ** 2 - 0.057 ** 2), 6)
   })
 
   test('つかんだ行は、届く範囲で指と同じ位置に来る', () => {
