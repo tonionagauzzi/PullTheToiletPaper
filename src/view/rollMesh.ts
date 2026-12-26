@@ -26,7 +26,7 @@ const SPIRAL_WIDTH = 0.0008
 const SPIRAL_LIFT = 0.0002
 const SPIRAL_COLOR = '#C3D0D6'
 
-export function createRollMesh(): { readonly object: Object3D; update(remaining: number): void } {
+export function createRollMesh(): { readonly object: Object3D; update(remaining: number, exitAngle?: number): void } {
   const object = new Group()
   object.position.y = ROLL_HEIGHT
 
@@ -54,15 +54,16 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
 
   return {
     object,
-    update(remaining) {
+    update(remaining, exitAngle = 0) {
       const radius = radiusAt(remaining)
       paper.visible = remaining > 0
       paper.scale.set(1, radius, radius)
-      // 表面を回すと、模様の切れ目が出口から離れて見えてしまう
+      // 出した長さの分まで表面を回すと、模様の切れ目が出口から離れて見えてしまう
       seams.offset.y = seamRepeats(lengthAtExit(remaining))
       seams.repeat.y = seamRepeats(2 * Math.PI * radius)
+      paper.rotation.x = -exitAngle
       ends.visible = paper.visible
-      for (const mesh of spirals) mesh.rotation.x = rotationAt(remaining)
+      for (const mesh of spirals) mesh.rotation.x = rotationAt(remaining) - exitAngle
       resizeFace(face, radius)
       trimSpiral(spiral, radius)
     },

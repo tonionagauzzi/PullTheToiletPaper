@@ -27,7 +27,7 @@ const viewport = () => ({ camera: stage.camera, width: canvas.clientWidth, heigh
 let plane: DragPlane | null = null
 
 function draw(): void {
-  rollMesh.update(session.remaining)
+  rollMesh.update(session.remaining, paper.exitAngle)
   paperMesh.update()
   stage.render()
 }

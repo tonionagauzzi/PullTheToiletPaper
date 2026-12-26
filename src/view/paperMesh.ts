@@ -41,7 +41,7 @@ export function createPaperMesh(paper: PaperSurface): { readonly object: Object3
     object,
     update() {
       const lines = paper.writeSurface(points, lengths)
-      writeNormals(points, lengths, normals, columns, lines)
+      writeNormals(points, lengths, normals, columns, lines, paper.exitAngle)
       writeUvs(lengths, uvs, columns, lines)
       position.needsUpdate = true
       normal.needsUpdate = true
@@ -79,7 +79,10 @@ function writeNormals(
   normals: Float32Array,
   columns: number,
   lines: number,
+  exitAngle: number,
 ): void {
+  const outwardY = Math.sin(exitAngle)
+  const outwardZ = Math.cos(exitAngle)
   for (let line = 0; line < lines; line++) {
     // 出口で紙の向きをそのまま使うと、ロールとの境目に明るさの段差が線になって見える
     const free = Math.min(1, (lengths[0] - lengths[line]) / ROW_SPACING)
@@ -101,8 +104,8 @@ function writeNormals(
       const z = dx * ay - dy * ax
       const scale = free / (Math.sqrt(x * x + y * y + z * z) || 1)
       const nx = x * scale
-      const ny = y * scale
-      const nz = z * scale + 1 - free
+      const ny = y * scale + outwardY * (1 - free)
+      const nz = z * scale + outwardZ * (1 - free)
       const length = Math.sqrt(nx * nx + ny * ny + nz * nz)
       const i = (line * columns + c) * 3
       normals[i] = length > 0 ? nx / length : 0
