@@ -45,15 +45,15 @@ test('帯は出口から先端まで、紙の幅で張る', () => {
   expect(paper.object.visible).toBe(false)
 })
 
-test('最初の状態では、紙の出口から 20 度以内にロールの線がない', () => {
-  const roll = createRollMesh()
-  roll.update(10)
-  roll.object.updateMatrixWorld(true)
-  const lines = roll.object.getObjectByName('paper')!.children
-  expect(lines).toHaveLength(4)
-  for (const line of lines) {
-    const { y, z } = line.getWorldPosition(new Vector3())
-    expect(Math.abs(MathUtils.radToDeg(Math.atan2(y - 0.36, z)))).toBeGreaterThan(20)
+test('ロールの表面には線がなく、どの向きから見ても紙だけがある', () => {
+  const { object, update } = createRollMesh()
+  update(10)
+  object.updateMatrixWorld(true)
+  for (let degrees = 0; degrees < 360; degrees += 5) {
+    const outward = new Vector3(0, Math.sin(MathUtils.degToRad(degrees)), Math.cos(MathUtils.degToRad(degrees)))
+    const from = outward.clone().add(new Vector3(0, 0.36, 0))
+    const hit = new Raycaster(from, outward.clone().negate()).intersectObject(object)[0]
+    expect(hit.object.name, `${degrees} 度`).toBe('paper')
   }
 })
 

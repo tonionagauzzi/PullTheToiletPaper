@@ -1,5 +1,4 @@
 import {
-  BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
@@ -21,34 +20,29 @@ const SEGMENTS = 48
 const CORE_LENGTH = 0.116
 const CORE_THICKNESS = 0.003
 const CORE_COLOR = '#C9A27A'
-// 間隔が等しいと、速く回したときに逆回転に見えやすい。0 度は紙の出口で、線を置くと紙の継ぎ目に見える
-const LINE_ANGLES = [75, 145, 235, 325]
-const LINE_THICKNESS = 0.006
-const LINE_WIDTH = 0.04
-const LINE_COLOR = '#C3D0D6'
 const SPIRAL_TURNS = 5
 const SPIRAL_WIDTH = 0.0008
 const SPIRAL_LIFT = 0.0002
+const SPIRAL_COLOR = '#C3D0D6'
 
 export function createRollMesh(): { readonly object: Object3D; update(remaining: number): void } {
   const object = new Group()
   object.position.y = ROLL_HEIGHT
 
   const paperMaterial = new MeshLambertMaterial({ color: PAPER_COLOR })
-  const lineMaterial = new MeshLambertMaterial({ color: LINE_COLOR })
+  const spiralMaterial = new MeshLambertMaterial({ color: SPIRAL_COLOR })
 
   const paper = new Mesh(
     new CylinderGeometry(1, 1, PAPER_WIDTH, SEGMENTS, 1, true).rotateZ(Math.PI / 2),
     paperMaterial,
   )
   paper.name = 'paper'
-  paper.add(...createLines(lineMaterial))
 
   const face = new RingGeometry(CORE_RADIUS, ROLL_RADIUS, SEGMENTS).rotateY(Math.PI / 2)
   const spiral = createSpiral()
   const ends = new Group()
   ends.name = 'ends'
-  ends.add(...[1, -1].map((side) => createEnd(face, paperMaterial, spiral, lineMaterial, side)))
+  ends.add(...[1, -1].map((side) => createEnd(face, paperMaterial, spiral, spiralMaterial, side)))
 
   object.add(paper, ends, createCore())
 
@@ -65,17 +59,6 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
       trimSpiral(spiral, radius)
     },
   }
-}
-
-function createLines(material: MeshLambertMaterial): Mesh[] {
-  const geometry = new BoxGeometry(PAPER_WIDTH, LINE_WIDTH, LINE_THICKNESS)
-  return LINE_ANGLES.map((degrees) => {
-    const angle = MathUtils.degToRad(degrees)
-    const line = new Mesh(geometry, material)
-    line.position.set(0, Math.sin(angle), Math.cos(angle))
-    line.rotation.x = -angle
-    return line
-  })
 }
 
 function createCore(): Mesh {
