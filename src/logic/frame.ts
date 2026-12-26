@@ -18,7 +18,7 @@ export class Stepper {
 export class FrameLoop {
   private readonly requestFrame: (callback: (time: number) => void) => number
   private readonly cancelFrame: (id: number) => void
-  private readonly onFrame: (steps: number) => boolean
+  private readonly onFrame: (steps: number, resumed: boolean) => boolean
   private stepper = new Stepper()
   private frameId: number | null = null
   private lastTime: number | null = null
@@ -26,7 +26,7 @@ export class FrameLoop {
   constructor(
     requestFrame: (callback: (time: number) => void) => number,
     cancelFrame: (id: number) => void,
-    onFrame: (steps: number) => boolean,
+    onFrame: (steps: number, resumed: boolean) => boolean,
   ) {
     this.requestFrame = requestFrame
     this.cancelFrame = cancelFrame
@@ -48,9 +48,10 @@ export class FrameLoop {
 
   private readonly frame = (time: number): void => {
     const currentId = this.frameId
+    const resumed = this.lastTime === null
     const elapsed = this.lastTime === null ? 0 : (time - this.lastTime) / 1000
     this.lastTime = time
-    const keepGoing = this.onFrame(this.stepper.advance(elapsed))
+    const keepGoing = this.onFrame(this.stepper.advance(elapsed), resumed)
     // onFrame の中で sleep や wake が呼ばれたときに、その指示を上書きしない
     if (this.frameId !== currentId) return
     this.frameId = keepGoing ? this.requestFrame(this.frame) : null

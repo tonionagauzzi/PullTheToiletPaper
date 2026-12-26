@@ -41,7 +41,7 @@ test.each([8, 16, 1000 / 60, 33])('%d ms 間隔でも、出た長さは約 0.377
 })
 
 describe('描画のループ', () => {
-  function setup(onFrame: (steps: number) => boolean) {
+  function setup(onFrame: (steps: number, resumed: boolean) => boolean) {
     const pending = new Map<number, (time: number) => void>()
     let nextId = 1
     const loop = new FrameLoop(
@@ -83,6 +83,18 @@ describe('描画のループ', () => {
     loop.wake()
     loop.wake()
     expect(pending.size).toBe(1)
+  })
+
+  test('wake の直後のフレームだけ、再開したことを伝える', () => {
+    const frames: boolean[] = []
+    const { loop, tick } = setup((_, resumed) => frames.push(resumed) > 0)
+    loop.wake()
+    tick(0)
+    tick(1)
+    loop.sleep()
+    loop.wake()
+    tick(60000)
+    expect(frames).toEqual([true, false, true])
   })
 
   test('隠れている間に経過した時間は捨てる', () => {

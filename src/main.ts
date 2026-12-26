@@ -35,12 +35,13 @@ const showDebug = new URLSearchParams(location.search).has('debug') ? createDebu
 const loop = new FrameLoop(
   (callback) => requestAnimationFrame(callback),
   (id) => cancelAnimationFrame(id),
-  (steps) => {
+  (steps, resumed) => {
     const start = performance.now()
     session.advance(steps)
     const report = meter.record(start, performance.now() - start)
     if (report) showDebug?.(formatReport(report, paper.rowCount))
-    draw()
+    // 120 Hz の画面では、1 刻みも進まず絵が変わらないフレームが混ざる
+    if (steps > 0 || resumed) draw()
     if (session.idle) meter.pause()
     return !session.idle
   },
