@@ -1,5 +1,5 @@
 import { MathUtils, type PerspectiveCamera, Plane, type Ray, Raycaster, Vector2, Vector3 } from 'three'
-import { DRAG_PLANE_TILT, PAPER_WIDTH, PICK_MARGIN, ROLL_HEIGHT } from '../config'
+import { DRAG_PLANE_TILT, PAPER_WIDTH, PICK_MARGIN, ROLL_HEIGHT, ROW_SPACING } from '../config'
 import type { ScreenPoint, Vec3 } from '../logic/paper'
 
 export interface Viewport { readonly camera: PerspectiveCamera; readonly width: number; readonly height: number }
@@ -12,18 +12,35 @@ export function toScreen(point: Vec3, { camera, width, height }: Viewport): Scre
 export function pickPaper(at: ScreenPoint, rows: readonly Vec3[], radius: number, viewport: Viewport): Vec3 | null {
   if (rows.length === 0 || viewport.width === 0 || viewport.height === 0) return null
 
+  const edges = rows.map((row) => edgesOf(row, viewport))
   let nearest = rows[0]
   let shortest = Infinity
-  for (const row of rows) {
-    const { left, right, yAt } = edgesOf(row, viewport)
+  let closest = Infinity
+  edges.forEach((above, i) => {
+    // 行が 1 つだけでもつかめるように、最後の行は自分自身と組にする
+    const next = Math.min(i + 1, rows.length - 1)
+    const below = edges[next]
     // 斜めから見ると行が画面で傾くので、行の中心ではなく、触れた横位置での行の高さと比べる
-    const distance = Math.hypot(Math.max(left - at.x, 0, at.x - right), at.y - yAt(at.x))
-    if (distance >= shortest) continue
+    const x = MathUtils.clamp(at.x, Math.min(above.left, below.left), Math.max(above.right, below.right))
+    const top = above.yAt(x)
+    const bottom = below.yAt(x)
+    const ratio = top === bottom ? 0 : MathUtils.clamp((at.y - top) / (bottom - top), 0, 1)
+    const left = MathUtils.lerp(above.left, below.left, ratio)
+    const right = MathUtils.lerp(above.right, below.right, ratio)
+    const distance = Math.hypot(outside(at.x, left, right), outside(at.y, Math.min(top, bottom), Math.max(top, bottom)))
+    // 紙が重なって見える場所では、どの区間でも距離が 0 になるので、行の近さで選ぶ
+    const toRow = Math.min(Math.abs(at.y - top), Math.abs(at.y - bottom))
+    if (distance > shortest || (distance === shortest && toRow >= closest)) return
     shortest = distance
-    nearest = row
-  }
+    closest = toRow
+    nearest = rows[ratio < 0.5 ? i : next]
+  })
   if (shortest <= PICK_MARGIN) return nearest
   return hitsRollFront(at, radius, viewport) || hitsRollEnd(at, radius, viewport) ? rows[0] : null
+}
+
+function outside(value: number, min: number, max: number): number {
+  return Math.max(min - value, 0, value - max)
 }
 
 function edgesOf(center: Vec3, viewport: Viewport): { left: number; right: number; yAt(x: number): number } {
@@ -32,7 +49,7 @@ function edgesOf(center: Vec3, viewport: Viewport): { left: number; right: numbe
   return {
     left: left.x,
     right: right.x,
-    yAt: (x) => MathUtils.lerp(left.y, right.y, MathUtils.clamp((x - left.x) / (right.x - left.x), 0, 1)),
+    yAt: (x) => MathUtils.lerp(left.y, right.y, (x - left.x) / (right.x - left.x)),
   }
 }
 
@@ -42,9 +59,11 @@ function rollTop(radius: number, { camera }: Viewport): Vec3 {
 }
 
 function hitsRollFront(at: ScreenPoint, radius: number, viewport: Viewport): boolean {
-  const { left, right, yAt } = edgesOf({ x: 0, y: ROLL_HEIGHT, z: radius }, viewport)
-  const top = edgesOf(rollTop(radius, viewport), viewport).yAt(at.x)
-  return at.x >= left - PICK_MARGIN && at.x <= right + PICK_MARGIN && at.y >= top - PICK_MARGIN && at.y <= yAt(at.x)
+  // 出口から最初の行までは、最大で 1 間隔ぶん、行のない紙が見えている
+  const { left, right, yAt } = edgesOf({ x: 0, y: ROLL_HEIGHT - ROW_SPACING, z: radius }, viewport)
+  const x = MathUtils.clamp(at.x, left, right)
+  const top = edgesOf(rollTop(radius, viewport), viewport).yAt(x)
+  return Math.abs(at.x - x) <= PICK_MARGIN && at.y >= top - PICK_MARGIN && at.y <= yAt(x)
 }
 
 function hitsRollEnd(at: ScreenPoint, radius: number, viewport: Viewport): boolean {

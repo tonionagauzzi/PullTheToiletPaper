@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
+import type { ScreenPoint, Vec3 } from '../../src/logic/paper'
 import { radiusAt } from '../../src/logic/roll'
 import { Session } from '../../src/logic/session'
 import { createCamera, fitCamera } from '../../src/view/camera'
 import { DragPlane, pickPaper, toScreen, type Viewport } from '../../src/view/picker'
-import { hang } from '../logic/clothHelpers'
+import { feed, hang } from '../logic/clothHelpers'
 
 function viewportOf(width: number, height: number): Viewport {
   const camera = createCamera()
@@ -188,5 +189,88 @@ test.each([[375, 812], [390, 844], [360, 880], [320, 568], [320, 900]])('%d × %
     session.moveHand(plane.toWorld({ x: start.x, y }, viewport))
     session.advance(2)
     expect(toScreen(cloth.rows().at(-1)!, viewport).y).toBeGreaterThan(height)
+  }
+})
+
+describe.each([[1080, 1920], [1440, 2560]])('行の間隔が広く見える %d × %d の画面', (width, height) => {
+  const viewport = viewportOf(width, height)
+
+  function hanging(): { rows: readonly Vec3[]; radius: number } {
+    const cloth = new Cloth()
+    const session = new Session(cloth)
+    hang(cloth, session)
+    return { rows: cloth.rows(), radius: radiusAt(session.remaining) }
+  }
+
+  function midway(a: Vec3, b: Vec3, x: number): ScreenPoint {
+    const [from, to] = [a, b].map((row) => toScreen({ ...row, x: row.x + x }, viewport))
+    return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  }
+
+  describe.each([
+    ['最初の紙', () => ({ rows, radius: 0.055 })],
+    ['長く垂らした紙', hanging],
+  ])('%s', (_, create) => {
+    const paper = create()
+    const pairs = paper.rows.slice(1).map((below, i) => [paper.rows[i], below])
+    const pick = (at: ScreenPoint) => pickPaper(at, paper.rows, paper.radius, viewport)
+
+    test('行と行の間に触れても、紙の幅のどこでも、上下どちらかの行をつかむ', () => {
+      expect(pairs.length).toBeGreaterThan(5)
+      for (const pair of pairs) {
+        for (const x of [-0.057, -0.03, 0, 0.03, 0.057]) {
+          expect(pair).toContain(pick(midway(pair[0], pair[1], x)))
+        }
+      }
+    })
+
+    test('行と行の間でも、紙の端から 24 px より外ではつかめない', () => {
+      for (const [above, below] of pairs) {
+        const left = midway(above, below, -0.057)
+        expect(pick({ x: left.x - 23, y: left.y })).not.toBeNull()
+        expect(pick({ x: left.x - 26, y: left.y })).toBeNull()
+      }
+      const [above, below] = pairs[pairs.length - 1]
+      const right = midway(above, below, 0.057)
+      expect(pick({ x: right.x + 23, y: right.y })).not.toBeNull()
+      expect(pick({ x: right.x + 26, y: right.y })).toBeNull()
+    })
+  })
+
+  test('行の間に触れると、近い方の行をつかむ', () => {
+    const [above, below] = [toScreen(rows[3], viewport), toScreen(rows[4], viewport)]
+    const between = (ratio: number) => ({ x: above.x + (below.x - above.x) * ratio, y: above.y + (below.y - above.y) * ratio })
+    expect(pickPaper(between(0.4), rows, 0.055, viewport)).toBe(rows[3])
+    expect(pickPaper(between(0.6), rows, 0.055, viewport)).toBe(rows[4])
+  })
+
+  test('ロールから出たばかりで、まだ行のない部分に触れると、出口の行をつかむ', () => {
+    const cloth = new Cloth()
+    feed(cloth, 10, 9.981)
+    const fed = cloth.rows()
+    const exit = { x: 0, y: 0.36, z: 0.055 }
+    expect(exit.y - fed[0].y).toBeGreaterThan(0.015)
+    for (const x of [-0.057, 0, 0.057]) {
+      expect(pickPaper(midway(exit, fed[0], x), fed, radiusAt(9.981), viewport)).toBe(fed[0])
+    }
+  })
+})
+
+test('横へ大きくずれた行の間でも、見えている紙の端までつかめる', () => {
+  const viewport = viewportOf(1440, 2560)
+  const sheared = Array.from({ length: 10 }, (_, i) => ({ x: 0.014 * i, y: 0.3 - 0.014 * i, z: 0.06 }))
+  for (let i = 1; i < sheared.length; i++) {
+    for (const x of [-0.057, 0, 0.057]) {
+      const center = { x: sheared[i].x - 0.007 + x, y: sheared[i].y + 0.007, z: 0.06 }
+      expect([sheared[i - 1], sheared[i]]).toContain(pickPaper(toScreen(center, viewport), sheared, 0.055, viewport))
+    }
+  }
+})
+
+test('折り返して重なって見える紙でも、触れた場所にある行をつかむ', () => {
+  const viewport = viewportOf(1080, 1920)
+  const looped = [0.36, 0.3, 0.24, 0.18, 0.12, 0.18, 0.24, 0.3].map((y, i) => ({ x: 0, y, z: 0.06 + 0.01 * i }))
+  for (const row of looped) {
+    expect(pickPaper(toScreen(row, viewport), looped, 0.055, viewport)).toBe(row)
   }
 })
