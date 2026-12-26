@@ -27,21 +27,21 @@ describe('つかむ', () => {
 
   test('つかんだ点から動かなければ何も求めず、下へ動かした分だけ求める', () => {
     const { cloth, point } = grabbed()
-    expect(cloth.demand(point, 10)).toBeCloseTo(0, 6)
-    expect(cloth.demand({ ...point, y: point.y - 0.05 }, 10)).toBeCloseTo(0.05, 6)
+    expect(cloth.demand(point)).toBeCloseTo(0, 6)
+    expect(cloth.demand({ ...point, y: point.y - 0.05 })).toBeCloseTo(0.05, 6)
   })
 
   test('指を上へ戻しても求めず、たるんだ分を過ぎてから再び求める', () => {
     const { cloth, point } = grabbed()
     const hand = { ...point, y: point.y - 0.1 }
     cloth.advance({ feed: 0.1, remaining: 9.9, hand })
-    expect(cloth.demand({ ...point, y: point.y - 0.02 }, 9.9)).toBe(0)
-    expect(cloth.demand({ ...point, y: point.y - 0.13 }, 9.9)).toBeCloseTo(0.03, 3)
+    expect(cloth.demand({ ...point, y: point.y - 0.02 })).toBe(0)
+    expect(cloth.demand({ ...point, y: point.y - 0.13 })).toBeCloseTo(0.03, 3)
   })
 
   test('ロールの上へ持ち上げるときは、表面を回り込む長さを求める', () => {
     const { cloth } = grabbed(0)
-    expect(cloth.demand({ x: 0, y: 0.42, z: 0 }, 10)).toBeCloseTo(0.0902, 4)
+    expect(cloth.demand({ x: 0, y: 0.42, z: 0 })).toBeCloseTo(0.0902, 4)
   })
 
   test('つかんだ行は、届く範囲で指と同じ位置に来る', () => {

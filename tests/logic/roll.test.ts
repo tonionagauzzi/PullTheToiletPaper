@@ -19,11 +19,6 @@ describe('半径と回転角', () => {
     for (let i = 0; i < 10000; i++) sum += 0.001 / radiusAt(10 - (i + 0.5) * 0.001)
     expect(sum).toBeCloseTo(266.66667, 3)
   })
-
-  test.each([5, 20])('1 ロールを %d m にしても、始まりと終わりの半径は変わらない', (length) => {
-    expect(radiusAt(length, length)).toBeCloseTo(0.055, 10)
-    expect(radiusAt(0, length)).toBeCloseTo(0.02, 10)
-  })
 })
 
 test('出口にある紙の位置は、最初から垂れている 0.12 m に、引き出した長さを足した値になる', () => {

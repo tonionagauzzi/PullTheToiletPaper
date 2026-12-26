@@ -49,7 +49,6 @@ export class Session {
   grab(point: Vec3): boolean {
     if (this.currentState !== 'ready' && this.currentState !== 'coasting') return false
     this.currentState = 'dragging'
-    this.speed = 0
     this.recentFeeds = []
     this.hand = point
     this.handTarget = point
@@ -107,7 +106,7 @@ export class Session {
 
   private nextFeed(): number {
     if (this.currentState === 'dragging' && this.hand) {
-      const demand = this.paper.demand(this.hand, this.remainingLength)
+      const demand = this.paper.demand(this.hand)
       const feed = Math.min(demand, MAX_FEED_PER_STEP, this.remainingLength)
       this.recentFeeds.push(feed)
       if (this.recentFeeds.length > RELEASE_STEPS) this.recentFeeds.shift()
@@ -130,8 +129,6 @@ export class Session {
   private reset(): void {
     this.currentState = 'ready'
     this.remainingLength = ROLL_LENGTH
-    this.speed = 0
-    this.recentFeeds = []
     this.emptySteps = 0
     this.hand = null
     this.handTarget = null

@@ -132,7 +132,7 @@ test('斜めに引いても、紙の上端はロールと同じ向きで、行�
   let added = 0
   let previous = 0
   for (let step = 0; step < 240; step++) {
-    const feed = Math.min(0.001, cloth.demand(hand, remaining))
+    const feed = Math.min(0.001, cloth.demand(hand))
     remaining -= feed
     cloth.advance({ feed, remaining, hand })
     paper.update()

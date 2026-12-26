@@ -7,7 +7,6 @@ class FakePaper implements Paper {
   wants = 0
   resets = 0
   steps: PaperStep[] = []
-  rows(): readonly Vec3[] { return [] }
   grab(_point: Vec3): void {}
   demand(_hand: Vec3): number { return this.wants }
   advance(step: PaperStep): void { this.steps.push(step) }

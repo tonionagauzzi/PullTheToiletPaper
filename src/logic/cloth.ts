@@ -4,7 +4,6 @@ import {
   CLOTH_COLUMNS,
   CLOTH_ITERATIONS,
   GRAVITY,
-  HANGING_LENGTH,
   MAX_HANGING_LENGTH,
   MAX_POINT_SPEED,
   MAX_ROWS,
@@ -41,22 +40,21 @@ const DEFAULT_SETTINGS: ClothSettings = {
 }
 
 const WRAPPED_ROWS = 3
-const LAST_ROW = Math.round((HANGING_LENGTH + ROLL_LENGTH) / ROW_SPACING)
+const LAST_ROW = Math.round(lengthAtExit(0) / ROW_SPACING)
 const BACK_Z = WALL_Z + SURFACE_GAP
 
 export class Cloth implements Paper, PaperSurface {
   private readonly settings: ClothSettings
   private readonly capacity: number
   private readonly columnSpacing: number
+  private readonly diagonal: number
   private readonly positions: Float32Array
   private readonly previous: Float32Array
-  private readonly inverseMass: Float32Array
   private readonly heldOffsets: Float32Array
   private readonly heldAt = { x: 0, y: 0, z: 0 }
   private remaining = ROLL_LENGTH
   private tip = 0
   private exitRow = 0
-  private topRow = 0
   private heldRow = -1
   private heldFloor = 0
   private quietSteps = 0
@@ -66,9 +64,9 @@ export class Cloth implements Paper, PaperSurface {
     const { columns, maxRows } = this.settings
     this.capacity = maxRows + WRAPPED_ROWS
     this.columnSpacing = PAPER_WIDTH / (columns - 1)
+    this.diagonal = Math.hypot(this.columnSpacing, ROW_SPACING)
     this.positions = new Float32Array(this.capacity * columns * 3)
     this.previous = new Float32Array(this.capacity * columns * 3)
-    this.inverseMass = new Float32Array(this.capacity)
     this.heldOffsets = new Float32Array(columns * 3)
     this.reset()
   }
@@ -157,10 +155,9 @@ export class Cloth implements Paper, PaperSurface {
     this.quietSteps = 0
   }
 
-  demand(hand: Vec3, remaining: number): number {
+  demand(hand: Vec3): number {
     if (this.heldRow < 0) return 0
-    const surface = radiusAt(remaining) + SURFACE_GAP
-    const reach = pathLength(hand.x, hand.y - ROLL_HEIGHT, this.frontOf(hand.y, hand.z, surface), surface)
+    const reach = pathLength(hand.x, hand.y - ROLL_HEIGHT, this.frontOf(hand.y, hand.z), this.surface())
     return Math.max(0, reach - this.distanceOf(this.heldRow))
   }
 
@@ -187,7 +184,6 @@ export class Cloth implements Paper, PaperSurface {
     const surface = this.surface()
     for (let row = 0; row <= this.exitRow; row++) {
       this.placeRow(row, ROLL_HEIGHT - this.distanceOf(row), surface)
-      this.inverseMass[row % this.capacity] = 1
     }
     this.wrapRows()
     this.quietSteps = Math.ceil(SETTLED_TIME / this.settings.timeStep)
@@ -219,7 +215,6 @@ export class Cloth implements Paper, PaperSurface {
         positions[i + 1] += y
         positions[i + 2] += z
       }
-      this.inverseMass[row % this.capacity] = 1
     }
   }
 
@@ -247,19 +242,16 @@ export class Cloth implements Paper, PaperSurface {
         previous[to + 1] = positions[to + 1] - dy * speed
         previous[to + 2] = positions[to + 2] - dz * speed
       }
-      this.inverseMass[row % this.capacity] = 1
       this.exitRow = row
     }
     this.wrapRows()
   }
 
   private wrapRows(): void {
-    this.topRow = this.remaining === 0 ? this.exitRow : Math.min(LAST_ROW, this.exitRow + WRAPPED_ROWS)
     const surface = this.surface()
     for (let row = this.exitRow + 1; row <= this.topRow; row++) {
       const angle = -this.distanceOf(row) / surface
       this.placeRow(row, ROLL_HEIGHT + surface * Math.sin(angle), surface * Math.cos(angle))
-      this.inverseMass[row % this.capacity] = 0
     }
   }
 
@@ -286,38 +278,28 @@ export class Cloth implements Paper, PaperSurface {
   private solveRow(row: number): void {
     const { columns } = this.settings
     const from = this.offsetOf(row)
-    const mass = this.inverseMass[row % this.capacity]
+    const mass = this.inverseMassOf(row)
     if (row - 1 >= this.tip) {
       const next = this.offsetOf(row - 1)
-      const nextMass = this.inverseMass[(row - 1) % this.capacity]
-      if (mass + nextMass > 0) {
-        for (let c = 0; c < columns; c++) {
-          this.pull(from + c * 3, next + c * 3, mass, nextMass, ROW_SPACING, 1)
-        }
-        const diagonal = Math.hypot(this.columnSpacing, ROW_SPACING)
-        for (let c = 0; c < columns - 1; c++) {
-          this.pull(from + c * 3, next + (c + 1) * 3, mass, nextMass, diagonal, SHEAR_STIFFNESS)
-          this.pull(from + (c + 1) * 3, next + c * 3, mass, nextMass, diagonal, SHEAR_STIFFNESS)
-        }
+      const nextMass = this.inverseMassOf(row - 1)
+      this.pullEach(columns, from, next, mass, nextMass, ROW_SPACING, 1)
+      for (let c = 0; c < columns - 1; c++) {
+        this.pull(from + c * 3, next + (c + 1) * 3, mass, nextMass, this.diagonal, SHEAR_STIFFNESS)
+        this.pull(from + (c + 1) * 3, next + c * 3, mass, nextMass, this.diagonal, SHEAR_STIFFNESS)
       }
     }
     if (row - 2 >= this.tip) {
-      const next = this.offsetOf(row - 2)
-      const nextMass = this.inverseMass[(row - 2) % this.capacity]
-      if (mass + nextMass > 0) {
-        for (let c = 0; c < columns; c++) {
-          this.pull(from + c * 3, next + c * 3, mass, nextMass, 2 * ROW_SPACING, BEND_STIFFNESS)
-        }
-      }
+      this.pullEach(columns, from, this.offsetOf(row - 2), mass, this.inverseMassOf(row - 2), 2 * ROW_SPACING, BEND_STIFFNESS)
     }
-    if (mass > 0) {
-      for (let c = 0; c < columns - 1; c++) {
-        this.pull(from + c * 3, from + (c + 1) * 3, mass, mass, this.columnSpacing, 1)
-      }
-    }
+    this.pullEach(columns - 1, from, from + 3, mass, mass, this.columnSpacing, 1)
+  }
+
+  private pullEach(count: number, a: number, b: number, massA: number, massB: number, rest: number, stiffness: number): void {
+    for (let c = 0; c < count; c++) this.pull(a + c * 3, b + c * 3, massA, massB, rest, stiffness)
   }
 
   private pull(a: number, b: number, massA: number, massB: number, rest: number, stiffness: number): void {
+    if (massA + massB === 0) return
     const { positions } = this
     const dx = positions[b] - positions[a]
     const dy = positions[b + 1] - positions[a + 1]
@@ -336,7 +318,6 @@ export class Cloth implements Paper, PaperSurface {
   }
 
   private keepWithin(row: number, column: number, x: number, y: number, z: number, limit: number): void {
-    if (this.inverseMass[row % this.capacity] === 0) return
     const i = this.offsetOf(row) + column * 3
     const { positions } = this
     const dx = positions[i] - x
@@ -355,7 +336,7 @@ export class Cloth implements Paper, PaperSurface {
     const { positions } = this
     const surface = this.surface()
     for (let row = this.tip; row <= this.exitRow; row++) {
-      if (this.inverseMass[row % this.capacity] === 0) continue
+      if (row === this.heldRow) continue
       const from = this.offsetOf(row)
       for (let i = from; i < from + columns * 3; i += 3) {
         const y = positions[i + 1] - ROLL_HEIGHT
@@ -376,7 +357,8 @@ export class Cloth implements Paper, PaperSurface {
     }
   }
 
-  private frontOf(y: number, z: number, surface: number): number {
+  private frontOf(y: number, z: number): number {
+    const surface = this.surface()
     const height = y - ROLL_HEIGHT
     if (height < -surface) return Math.max(z, this.heldFloor, BACK_Z)
     const front = Math.abs(height) < surface ? Math.sqrt(surface ** 2 - height ** 2) : 0
@@ -387,7 +369,7 @@ export class Cloth implements Paper, PaperSurface {
     if (this.heldRow < 0) return
     const surface = this.surface()
     let { x, y } = hand
-    let z = this.frontOf(hand.y, hand.z, surface)
+    let z = this.frontOf(hand.y, hand.z)
     if (this.remaining > 0) {
       const reach = pathLength(x, y - ROLL_HEIGHT, z, surface)
       const length = this.distanceOf(this.heldRow)
@@ -410,9 +392,8 @@ export class Cloth implements Paper, PaperSurface {
     for (let c = 0; c < this.settings.columns; c++) {
       this.positions[from + c * 3] = x + this.heldOffsets[c * 3]
       this.positions[from + c * 3 + 1] = y + this.heldOffsets[c * 3 + 1]
-      this.positions[from + c * 3 + 2] = this.frontOf(y + this.heldOffsets[c * 3 + 1], z + this.heldOffsets[c * 3 + 2], surface)
+      this.positions[from + c * 3 + 2] = this.frontOf(y + this.heldOffsets[c * 3 + 1], z + this.heldOffsets[c * 3 + 2])
     }
-    this.inverseMass[this.heldRow % this.capacity] = 0
   }
 
   private limitReach(): void {
@@ -466,6 +447,14 @@ export class Cloth implements Paper, PaperSurface {
       this.positions[i + 1] = this.previous[i + 1] = y
       this.positions[i + 2] = this.previous[i + 2] = z
     }
+  }
+
+  private get topRow(): number {
+    return this.remaining === 0 ? this.exitRow : Math.min(LAST_ROW, this.exitRow + WRAPPED_ROWS)
+  }
+
+  private inverseMassOf(row: number): number {
+    return row > this.exitRow || row === this.heldRow ? 0 : 1
   }
 
   // 足し込むと誤差がたまるので、残りの長さから毎回求める

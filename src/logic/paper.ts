@@ -9,9 +9,8 @@ export interface PaperStep {
 
 export interface Paper {
   readonly settled: boolean
-  rows(): readonly Vec3[]
   grab(point: Vec3): void
-  demand(hand: Vec3, remaining: number): number
+  demand(hand: Vec3): number
   advance(step: PaperStep): void
   reset(): void
 }
