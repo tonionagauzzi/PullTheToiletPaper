@@ -11,13 +11,25 @@ test('最初はロールの手前側から 0.12 m 垂れている', () => {
   expect(rows[6].y).toBeCloseTo(0.24, 10)
 })
 
-test('出た分だけ先端が下がり、床の高さで切れる', () => {
+test('出た分だけ先端が下がり、0.8 m 垂れたところで止まる', () => {
   const strip = new Strip()
   strip.advance({ feed: 0.1, remaining: 9.9, hand: null })
   expect(strip.rows().at(-1)!.y).toBeCloseTo(0.14, 10)
-  strip.advance({ feed: 4.9, remaining: 5, hand: null })
-  expect(strip.rows().at(-1)!.y).toBeCloseTo(0, 10)
+  strip.advance({ feed: 0.4, remaining: 9.5, hand: null })
+  expect(strip.rows().at(-1)!.y).toBeCloseTo(-0.26, 10)
+  strip.advance({ feed: 4.5, remaining: 5, hand: null })
+  expect(strip.rows().at(-1)!.y).toBeCloseTo(-0.44, 10)
   expect(strip.rows()[0].z).toBeCloseTo(0.0413824, 6)
+})
+
+test('どれだけ出しても、行の数は 41 を超えない', () => {
+  const strip = new Strip()
+  let most = 0
+  for (let fed = 0.033; fed < 10; fed += 0.033) {
+    strip.advance({ feed: 0.033, remaining: 10 - fed, hand: null })
+    most = Math.max(most, strip.rows().length)
+  }
+  expect(most).toBe(41)
 })
 
 test('つかんだ点より下へ動かした分だけ求める', () => {

@@ -1,4 +1,4 @@
-import { HANGING_LENGTH, ROLL_HEIGHT, ROLL_LENGTH, ROW_SPACING } from '../config'
+import { HANGING_LENGTH, MAX_HANGING_LENGTH, ROLL_HEIGHT, ROLL_LENGTH, ROW_SPACING } from '../config'
 import type { Paper, PaperStep, Vec3 } from './paper'
 import { radiusAt } from './roll'
 
@@ -11,7 +11,7 @@ export class Strip implements Paper {
   rows(): readonly Vec3[] {
     if (this.remaining === 0) return []
     const z = radiusAt(this.remaining)
-    const length = Math.min(HANGING_LENGTH + this.fed, ROLL_HEIGHT)
+    const length = Math.min(HANGING_LENGTH + this.fed, MAX_HANGING_LENGTH)
     // 長さが間隔の倍数のとき、浮動小数点の誤差で先端の点が重複するのを防ぐ
     const spacings = Math.ceil(length / ROW_SPACING - 1e-9)
     const rows: Vec3[] = []

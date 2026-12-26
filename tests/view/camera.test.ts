@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
+import { Strip } from '../../src/logic/strip'
 import { createCamera, fitCamera } from '../../src/view/camera'
 
 const LABEL_BOTTOM = 50
@@ -28,7 +29,7 @@ test('ロールの右の端の面だけがカメラを向く', () => {
   expect(back - front).toBeGreaterThan(0.1)
 })
 
-describe.each([[375, 812], [390, 844], [320, 568], [844, 390]])('%d × %d の画面', (width, height) => {
+describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844, 390]])('%d × %d の画面', (width, height) => {
   const at = (x: number, y: number, z: number) => project(width, height, x, y, z)
 
   test('ロールの中心は横の中央付近で、上から 2 割から 3 割の位置に来る', () => {
@@ -39,16 +40,19 @@ describe.each([[375, 812], [390, 844], [320, 568], [844, 390]])('%d × %d の画
     expect(center.y).toBeLessThan(0.3)
   })
 
-  test('ロール、ホルダー、床まで垂れた紙が画面に収まる', () => {
+  test('ロール、ホルダー、最初に垂れている紙の先端が画面に収まる', () => {
     for (const x of [-0.057, 0.057]) {
       for (const y of [0.305, 0.415]) for (const z of [-0.055, 0.055]) expectInside(at(x, y, z))
-      expectInside(at(x, 0, 0.055))
+      expectInside(at(x, 0.24, 0.055))
     }
     for (const x of [-0.08, 0.08]) for (const y of [0.335, 0.385]) expectInside(at(x, y, -0.08))
   })
 
-  test('紙が届く床の手前に、画面の高さの 1 割以上の床が見える', () => {
-    for (const x of [-0.057, 0.057]) expect(at(x, 0, 0.055).y).toBeLessThan(0.9)
+  test.each([9.3, 5, 0.01])('残り %d m のとき、垂れた紙の下端は画面の下の外にある', (remaining) => {
+    const strip = new Strip()
+    strip.advance({ feed: 10 - remaining, remaining, hand: null })
+    const { y, z } = strip.rows().at(-1)!
+    for (const x of [-0.057, 0.057]) expect(at(x, y, z).y).toBeGreaterThan(1.1)
   })
 
   test('長さの表示はロールに重ならない', () => {
@@ -81,5 +85,5 @@ test('細長い画面では、注視点で横に 0.24 m 見えるまで後ろへ
 
 test('横向きでは縦の見え方を保つ', () => {
   expect(project(844, 390, 0, 0.36, 0).y).toBeCloseTo(project(390, 844, 0, 0.36, 0).y, 6)
-  expect(project(844, 390, 0, 0, -0.08).y).toBeCloseTo(project(390, 844, 0, 0, -0.08).y, 6)
+  expect(project(844, 390, 0, 0.24, 0.055).y).toBeCloseTo(project(390, 844, 0, 0.24, 0.055).y, 6)
 })

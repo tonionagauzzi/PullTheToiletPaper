@@ -58,12 +58,47 @@ describe('引く', () => {
     expect(hands.map((hand) => hand.y)).toEqual([0.275, 0.25, 0.225, 0.2].map((y) => expect.closeTo(y, 10)))
   })
 
-  test('床より下まで指を動かしても、床の 0.02 m 上までの分しか出ない', () => {
+  test('指を大きく下げると、1 刻みの上限で出続け、指に追いつくまで止まらない', () => {
     const session = new Session(new Strip())
     session.grab(point)
-    session.moveHand({ x: 0, y: -1, z: 0.3 })
-    session.advance(120)
-    expect(session.pulled).toBeCloseTo(0.28, 10)
+    session.moveHand({ x: 0, y: -0.4, z: 0.178 })
+    for (let step = 1; step <= 21; step++) {
+      session.advance(1)
+      expect(session.pulled).toBeCloseTo(0.033 * step, 10)
+    }
+    session.advance(5)
+    expect(session.pulled).toBeCloseTo(0.7, 10)
+  })
+
+  test('大きく下げる操作を繰り返すと、残りがなくなるまで出る', () => {
+    const session = new Session(new Strip())
+    for (let drag = 1; drag <= 14; drag++) {
+      session.grab(point)
+      session.moveHand({ x: 0, y: -0.4, z: 0.178 })
+      for (let step = 0; step < 30; step++) session.advance(1)
+      expect(session.pulled).toBeCloseTo(0.7 * drag, 8)
+      session.release(true)
+    }
+    session.grab(point)
+    session.moveHand({ x: 0, y: -0.4, z: 0.178 })
+    session.advance(30)
+    expect(session).toMatchObject({ state: 'empty', pulled: 10 })
+  })
+
+  test.each([1e6, Infinity])('指の位置が %d m 離れても、手はロールから各方向に 0.8 m までに留まる', (far) => {
+    const { paper, session } = start(0)
+    session.moveHand({ x: far, y: -far, z: far })
+    session.advance(1)
+    const below = paper.steps.at(-1)!.hand!
+    expect(below.x).toBeCloseTo(0.8, 10)
+    expect(below.y).toBeCloseTo(-0.44, 10)
+    expect(below.z).toBeCloseTo(0.8, 10)
+    session.moveHand({ x: -far, y: far, z: -far })
+    session.advance(1)
+    const above = paper.steps.at(-1)!.hand!
+    expect(above.x).toBeCloseTo(-0.8, 10)
+    expect(above.y).toBeCloseTo(1.16, 10)
+    expect(above.z).toBeCloseTo(-0.8, 10)
   })
 })
 

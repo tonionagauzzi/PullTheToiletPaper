@@ -1,9 +1,10 @@
 import {
   EMPTY_TIME,
-  HAND_MIN_HEIGHT,
   MAX_FEED_PER_STEP,
+  MAX_HANGING_LENGTH,
   MAX_RELEASE_SPEED,
   RELEASE_WINDOW,
+  ROLL_HEIGHT,
   ROLL_LENGTH,
   TIME_STEP,
 } from '../config'
@@ -58,7 +59,11 @@ export class Session {
 
   moveHand(hand: Vec3): void {
     if (!this.handTarget) return
-    this.handTarget = { ...hand, y: Math.max(hand.y, HAND_MIN_HEIGHT) }
+    this.handTarget = {
+      x: withinReach(hand.x, 0),
+      y: withinReach(hand.y, ROLL_HEIGHT),
+      z: withinReach(hand.z, 0),
+    }
   }
 
   release(cancelled: boolean): void {
@@ -132,4 +137,9 @@ export class Session {
     this.handTarget = null
     this.paper.reset()
   }
+}
+
+// 視線が引く平面とほぼ平行だと、指の位置がとても遠くに求まる
+function withinReach(value: number, center: number): number {
+  return Math.min(Math.max(value, center - MAX_HANGING_LENGTH), center + MAX_HANGING_LENGTH)
 }

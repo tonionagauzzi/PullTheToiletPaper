@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { Session } from '../../src/logic/session'
 import { Strip } from '../../src/logic/strip'
 import { createCamera, fitCamera } from '../../src/view/camera'
 import { DragPlane, pickPaper, toScreen, type Viewport } from '../../src/view/picker'
@@ -82,6 +83,39 @@ describe.each([[390, 844], [320, 900], [844, 390]])('%d × %d の画面', (width
     const hand = new DragPlane(rows[3], at, viewport).toWorld({ x: at.x, y: at.y + 100 }, viewport)
     expect(hand.y).toBeLessThan(rows[3].y)
     expect((hand.z - rows[3].z) / (rows[3].y - hand.y)).toBeCloseTo(0.17633, 4)
+  })
+})
+
+describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844, 390]])('%d × %d の画面の下の端', (width, height) => {
+  const viewport = viewportOf(width, height)
+
+  function pull(fromY: number, pixels: number): number {
+    const paper = new Strip()
+    const session = new Session(paper)
+    paper.advance({ feed: 1, remaining: 9, hand: null })
+    const start = { x: toScreen({ x: 0, y: 0.1, z: 0.05 }, viewport).x, y: fromY }
+    const grabbed = pickPaper(start, paper.rows(), 0.05, viewport)!
+    const plane = new DragPlane(grabbed, start, viewport)
+    session.grab(grabbed)
+    session.moveHand(plane.toWorld({ x: start.x, y: fromY + pixels }, viewport))
+    session.advance(120)
+    return session.pulled
+  }
+
+  test('画面のどこでつかんでも、同じ画素数だけ下げれば同じくらい出る', () => {
+    const pixels = height / 5
+    const top = pull(height * 0.3, pixels)
+    const bottom = pull(height - pixels, pixels)
+    expect(top).toBeGreaterThan(0.05)
+    expect(bottom / top).toBeGreaterThan(0.75)
+    expect(bottom / top).toBeLessThan(1.5)
+  })
+
+  test('垂れた紙を上でつかんで画面の下の端まで引くと、指の動いた分だけ途切れずに出る', () => {
+    const fromY = height * 0.3
+    const nearly = pull(fromY, height * 0.65)
+    const whole = pull(fromY, height * 0.7)
+    expect(whole - nearly).toBeGreaterThan(0.02)
   })
 })
 
