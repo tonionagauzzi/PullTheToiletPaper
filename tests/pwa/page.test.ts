@@ -39,11 +39,11 @@ describe('公開する HTML', () => {
     expect(metaContent(html, 'apple-mobile-web-app-status-bar-style')).toBe('default')
   })
 
-  test.each(['touch-action:none', 'overscroll-behavior:none', 'overflow:hidden', '-webkit-touch-callout:none', 'user-select:none'])(
+  test.each(['touch-action:none', 'overscroll-behavior:none', 'overflow:hidden', '-webkit-touch-callout:none', /(?<![-\w])user-select:none/])(
     '公開する CSS に %s がある',
     (declaration) => {
       const css = distFiles().filter((file) => file.endsWith('.css')).map(readDist).join('')
-      expect(css.replaceAll(/\s/g, '')).toContain(declaration)
+      expect(css.replaceAll(/\s/g, '')).toMatch(declaration)
     },
   )
 })
