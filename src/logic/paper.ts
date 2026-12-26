@@ -15,3 +15,9 @@ export interface Paper {
   advance(step: PaperStep): void
   reset(): void
 }
+
+export interface PaperSurface {
+  readonly columns: number
+  readonly maxLines: number
+  writeSurface(points: Float32Array, lengths: Float32Array): number
+}
