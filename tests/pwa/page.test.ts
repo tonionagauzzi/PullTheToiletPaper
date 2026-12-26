@@ -28,6 +28,11 @@ describe('公開する HTML', () => {
     expect(css.toLowerCase()).toContain('#dff1f7')
   })
 
+  test('引き出した長さを表示する要素がない', () => {
+    expect(html).toContain('id="stage"')
+    expect(html).not.toMatch(/id="?length/)
+  })
+
   test('ホーム画面への追加に必要な指定がある', () => {
     const hrefOf = (rel: string) => attributes(html, 'link').find((link) => link.rel === rel)?.href
     expect(hrefOf('manifest')).toBe(`${BASE}manifest.webmanifest`)

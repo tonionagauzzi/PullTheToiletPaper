@@ -23,15 +23,3 @@ body {
   display: block;
   touch-action: none;
 }
-
-#length {
-  position: fixed;
-  top: calc(env(safe-area-inset-top) + 16px);
-  left: 0;
-  right: 0;
-  text-align: center;
-  font: 600 28px system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: #33525F;
-  pointer-events: none;
-}

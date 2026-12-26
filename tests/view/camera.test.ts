@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { Strip } from '../../src/logic/strip'
 import { createCamera, fitCamera } from '../../src/view/camera'
 
-const LABEL_BOTTOM = 50
+const STATUS_BAR_HEIGHT = 0.08
 
 function cameraOf(width: number, height: number) {
   const camera = createCamera()
@@ -55,12 +55,12 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
     for (const x of [-0.057, 0.057]) expect(at(x, y, z).y).toBeGreaterThan(1.1)
   })
 
-  test('長さの表示はロールに重ならない', () => {
+  test('ロールの上端は、画面の上から 8% のステータスバーや切り欠きにかからない', () => {
     for (let degrees = 0; degrees < 360; degrees += 10) {
       const angle = (degrees * Math.PI) / 180
       for (const x of [-0.057, 0.057]) {
         const { y } = at(x, 0.36 + 0.055 * Math.sin(angle), 0.055 * Math.cos(angle))
-        expect(y * height).toBeGreaterThan(LABEL_BOTTOM)
+        expect(y).toBeGreaterThan(STATUS_BAR_HEIGHT)
       }
     }
   })
