@@ -235,3 +235,22 @@ describe('使い切る', () => {
     expect(session.state).toBe('empty')
   })
 })
+
+test('手つかずなのは、触れていないときと、新しいロールに替わったあとだけ', () => {
+  const { paper, session } = start(0)
+  expect(session.fresh).toBe(false)
+  session.release(false)
+  expect(session.fresh).toBe(true)
+  session.grab(point)
+  paper.wants = 1
+  session.advance(10)
+  session.release(false)
+  expect(session).toMatchObject({ state: 'coasting', fresh: false })
+  session.advance(180)
+  expect(session).toMatchObject({ state: 'ready', fresh: false })
+  session.grab(point)
+  session.advance(304)
+  expect(session).toMatchObject({ state: 'empty', fresh: false })
+  session.advance(180)
+  expect(session.fresh).toBe(true)
+})

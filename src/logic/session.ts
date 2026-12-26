@@ -46,6 +46,10 @@ export class Session {
     return this.currentState === 'ready' && this.paper.settled
   }
 
+  get fresh(): boolean {
+    return this.currentState === 'ready' && this.remainingLength === ROLL_LENGTH
+  }
+
   grab(point: Vec3): boolean {
     if (this.currentState !== 'ready' && this.currentState !== 'coasting') return false
     this.currentState = 'dragging'
