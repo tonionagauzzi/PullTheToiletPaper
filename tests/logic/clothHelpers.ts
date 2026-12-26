@@ -26,11 +26,10 @@ export function stretchOf(cloth: Cloth): number {
 }
 
 export function expectOutsideObstacles(cloth: Cloth, remaining: number): void {
-  for (const [x, y, z] of surfaceOf(cloth).all) {
-    expect(Number.isFinite(x + y + z)).toBe(true)
-    expect(z).toBeGreaterThan(-0.08)
-    if (remaining > 0) expect(Math.hypot(y - 0.36, z)).toBeGreaterThan(radiusAt(remaining) - 1e-6)
-  }
+  const inside = remaining > 0 ? radiusAt(remaining) - 1e-6 : -1
+  // 点ごとに expect を呼ぶと、毎刻み確かめるテストが CI で時間切れになる
+  const wrong = surfaceOf(cloth).all.filter(([x, y, z]) => !(Number.isFinite(x + y + z) && z > -0.08 && Math.hypot(y - 0.36, z) > inside))
+  expect(wrong).toEqual([])
 }
 
 export function feed(cloth: Cloth, from: number, to: number, step = 0.01): void {

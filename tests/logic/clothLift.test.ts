@@ -265,14 +265,16 @@ describe('ロールの奥', () => {
       const { at, lines, columns } = surfaceOf(cloth)
       const exit = (radiusAt(remaining) + 0.002) * Math.cos(cloth.exitAngle)
       const held = 9
+      const tooDeep: number[][] = []
       for (let line = 1; line < lines; line++) {
         for (let c = 0; c < columns; c++) {
           const [, y, z] = at(line, c)
           if (y <= 0.36) continue
-          expect(z).toBeGreaterThan((line < held ? Math.min(0, exit) : 0) - 1e-6)
+          if (!(z > (line < held ? Math.min(0, exit) : 0) - 1e-6)) tooDeep.push([line, c, z])
           if (z < -0.01) behind++
         }
       }
+      expect(tooDeep).toEqual([])
     }
     moveTo(TOP, 30, check)
     moveTo(TOP, 120, check)
