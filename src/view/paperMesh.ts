@@ -7,8 +7,9 @@ import {
   MeshLambertMaterial,
   type Object3D,
 } from 'three'
-import { ROW_SPACING, SEAM_INTERVAL } from '../config'
+import { ROW_SPACING } from '../config'
 import type { PaperSurface } from '../logic/paper'
+import { seamRepeats } from '../logic/seam'
 import { createSeamTexture } from './seamTexture'
 
 export const PAPER_COLOR = '#FFFFFF'
@@ -67,7 +68,7 @@ function writeUvs(lengths: Float32Array, uvs: Float32Array, columns: number, lin
     for (let c = 0; c < columns; c++) {
       const i = (line * columns + c) * 2
       uvs[i] = c / (columns - 1)
-      uvs[i + 1] = lengths[line] / SEAM_INTERVAL
+      uvs[i + 1] = seamRepeats(lengths[line])
     }
   }
 }

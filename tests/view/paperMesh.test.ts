@@ -45,15 +45,15 @@ test('出口と紙の上端の間が空かず、行を送り出しても上端�
   }
 })
 
-test('模様は紙の長さ 0.12 m ごとに繰り返し、行が増えても先端側の模様は動かない', () => {
+test('模様は紙の長さ 0.228 m ごとに繰り返し、行が増えても先端側の模様は動かない', () => {
   const { cloth, paper, drawn, seamAt } = setup()
   const tip = () => Math.max(...drawn())
   expect(seamAt(tip())).toBeCloseTo(0, 6)
-  expect(seamAt(0)).toBeCloseTo(1, 6)
+  expect(seamAt(0)).toBeCloseTo(0.12 / 0.228, 6)
   cloth.advance({ feed: 0.03, remaining: 9.97, hand: null })
   paper.update()
   expect(seamAt(tip())).toBeCloseTo(0, 6)
-  expect(seamAt(0)).toBeCloseTo(1.25, 5)
+  expect(seamAt(0)).toBeCloseTo(0.15 / 0.228, 5)
 })
 
 test('先端側の行を外しても、残った行の模様の位置は変わらない', () => {
@@ -66,10 +66,10 @@ test('先端側の行を外しても、残った行の模様の位置は変わ�
   paper.update()
   expect(cloth.rowCount).toBeLessThan(200)
   for (const v of drawn()) {
-    const rows = seamAt(v) * 6
+    const rows = (seamAt(v) * 0.228) / 0.02
     if (v >= 5) expect(rows).toBeCloseTo(Math.round(rows), 3)
   }
-  expect(seamAt(0)).toBeCloseTo(4.12 / 0.12, 4)
+  expect(seamAt(0)).toBeCloseTo(4.12 / 0.228, 4)
 })
 
 test('両面を描き、画面の外と判定されて消えることがない', () => {
@@ -107,7 +107,7 @@ test('まっすぐ垂れた紙の三角形は、表が手前を向く', () => {
   for (const triangle of visible) expect(triangle.getNormal(new Vector3()).z).toBeCloseTo(1, 5)
 })
 
-test('ミシン目は紙の端から離れた中央の破線で、濃さは引数で変わる', () => {
+test('最初のミシン目は紙の先端から 5.7 cm にある、太さ約 1.8 mm の破線で、濃さは引数で変わる', () => {
   const shadesOf = (strength: number) => {
     const { data, width, height } = createSeamTexture(strength).image as { data: Uint8Array; width: number; height: number }
     const dark = Array.from({ length: height }, (_, y) => y).filter((y) => data[y * width * 4] < 255)
@@ -116,8 +116,9 @@ test('ミシン目は紙の端から離れた中央の破線で、濃さは引�
   const { shade, dark, height, row } = shadesOf(0.12)
   expect(shade).toBe(224)
   expect(shadesOf(0.3).shade).toBe(179)
-  expect((dark[0] + dark.at(-1)! + 1) / 2 / height).toBeCloseTo(0.5, 6)
-  expect(dark.length).toBe(4)
+  expect(((dark[0] + dark.at(-1)! + 1) / 2 / height) * 0.228).toBeCloseTo(0.057, 6)
+  expect(dark.at(-1)! - dark[0] + 1).toBe(dark.length)
+  expect((dark.length / height) * 0.228).toBeCloseTo(0.0018, 4)
   expect(new Set(row)).toEqual(new Set([224, 255]))
 })
 

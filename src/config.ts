@@ -31,7 +31,9 @@ export const SURFACE_GAP = 0.002
 export const SETTLED_SPEED = 0.01
 export const SETTLED_TIME = 0.25
 
-export const SEAM_INTERVAL = 0.12
+export const SEAM_INTERVAL = 0.228
+// 紙の端や出口に重ねると、最初の状態で継ぎ目に見える
+export const FIRST_SEAM = SEAM_INTERVAL / 4
 export const SEAM_STRENGTH = 0.12
 
 export const ROLL_HEIGHT = 0.36
