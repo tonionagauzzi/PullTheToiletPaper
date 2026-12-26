@@ -77,7 +77,7 @@ export class PaperSound {
       gain.cancelScheduledValues(context.currentTime)
       gain.setValueAtTime(0, context.currentTime)
     }
-    // 再開後の速さが中断前と同じでも、音量を送り直す
+    // 残しておくと、再開後の速さが中断前と同じときに、音量が 0 のままになる
     this.lastSpeed = 0
   }
 }

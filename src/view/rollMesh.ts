@@ -58,7 +58,7 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
       const radius = radiusAt(remaining)
       paper.visible = remaining > 0
       paper.scale.set(1, radius, radius)
-      // 模様の切れ目を出口に置いたままにするため、表面は回さず模様だけを動かす
+      // 表面を回すと、模様の切れ目が出口から離れて見えてしまう
       seams.offset.y = seamRepeats(lengthAtExit(remaining))
       seams.repeat.y = seamRepeats(2 * Math.PI * radius)
       ends.visible = paper.visible
@@ -72,7 +72,7 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
 function createSurface(): BufferGeometry {
   const geometry = new CylinderGeometry(1, 1, PAPER_WIDTH, SEGMENTS, 1, true).rotateZ(Math.PI / 2)
   const { uv } = geometry.attributes
-  // 垂れた紙と同じく、横を紙の幅、縦を紙の長さに合わせる
+  // CylinderGeometry の UV は横が円周の向きで、垂れた紙とは縦と横が逆になっている
   for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getY(i), uv.getX(i))
   return geometry
 }
@@ -100,7 +100,7 @@ function createEnd(face: Mesh, spiral: Mesh, side: number): Object3D {
   return end
 }
 
-// 芯の穴の大きさは変わらないので、全体の拡大率ではなく外側の頂点だけを動かす
+// 全体の拡大率を変えると、芯の穴の大きさまで変わる
 function resizeFace(face: BufferGeometry, radius: number): void {
   const { position } = face.attributes
   for (let i = position.count / 2; i < position.count; i++) {
@@ -113,7 +113,7 @@ function resizeFace(face: BufferGeometry, radius: number): void {
   position.needsUpdate = true
 }
 
-// 巻いた紙は外側からなくなるので、渦は縮めず、芯の側から順に並べて外側だけを描かないようにする
+// 紙は外側からなくなるので、芯の側から順に並べないと、描く範囲を縮めても外側が消えない
 function createSpiral(): BufferGeometry {
   const positions: number[] = []
   const normals: number[] = []

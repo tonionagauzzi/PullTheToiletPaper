@@ -462,7 +462,7 @@ export class Cloth implements Paper, PaperSurface {
     return row > this.exitRow || row === this.heldRow ? 0 : 1
   }
 
-  // 足し込むと誤差がたまるので、残りの長さから毎回求める
+  // 足し込んで求めると誤差がたまる
   private distanceOf(row: number): number {
     return lengthAtExit(this.remaining) - row * ROW_SPACING
   }
@@ -486,7 +486,7 @@ export class Cloth implements Paper, PaperSurface {
   }
 }
 
-// 出口から手までの最短の道のり。直線で測ると、ロールの上や下を回り込むときに紙が足りず伸びる
+// 直線で測ると、ロールの上や下を回り込むときに紙が足りず伸びる
 function pathLength(x: number, y: number, z: number, surface: number): number {
   const distance = Math.hypot(y, z)
   if (distance <= surface) return Math.hypot(x, y, z - surface)

@@ -20,7 +20,6 @@ function setup() {
     roll.object.updateMatrixWorld(true)
     map.updateMatrix()
   }
-  // 角度は出口を 0 とし、ロールの上へ向かう向きを正とする
   const hitAt = (angle: number, x = 0) => {
     const outward = new Vector3(0, Math.sin(angle), Math.cos(angle))
     const from = new Vector3(x, 0.36, 0).add(outward)

@@ -17,10 +17,10 @@ export function pickPaper(at: ScreenPoint, rows: readonly Vec3[], radius: number
   let shortest = Infinity
   let closest = Infinity
   edges.forEach((above, i) => {
-    // 行が 1 つだけでもつかめるように、最後の行は自分自身と組にする
+    // 最後の行に組がないと、行が 1 つだけのときに紙をつかめない
     const next = Math.min(i + 1, rows.length - 1)
     const below = edges[next]
-    // 斜めから見ると行が画面で傾くので、行の中心ではなく、触れた横位置での行の高さと比べる
+    // 斜めから見ると行が画面で傾くので、行の中心の高さと比べるとずれる
     const x = MathUtils.clamp(at.x, Math.min(above.left, below.left), Math.max(above.right, below.right))
     const top = above.yAt(x)
     const bottom = below.yAt(x)
@@ -28,7 +28,7 @@ export function pickPaper(at: ScreenPoint, rows: readonly Vec3[], radius: number
     const left = MathUtils.lerp(above.left, below.left, ratio)
     const right = MathUtils.lerp(above.right, below.right, ratio)
     const distance = Math.hypot(outside(at.x, left, right), outside(at.y, Math.min(top, bottom), Math.max(top, bottom)))
-    // 紙が重なって見える場所では、どの区間でも距離が 0 になるので、行の近さで選ぶ
+    // 紙が重なって見える場所では、どの区間でも距離が 0 になり、距離だけでは選べない
     const toRow = Math.min(Math.abs(at.y - top), Math.abs(at.y - bottom))
     if (distance > shortest || (distance === shortest && toRow >= closest)) return
     shortest = distance
