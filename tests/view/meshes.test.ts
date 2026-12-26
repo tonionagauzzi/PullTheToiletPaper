@@ -1,9 +1,9 @@
 import { MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { radiusAt, rotationAt } from '../../src/logic/roll'
-import { createCamera, fitCamera } from '../../src/view/camera'
 import { createHolder } from '../../src/view/holder'
 import { createRollMesh } from '../../src/view/rollMesh'
+import { cameraOf } from './viewHelpers'
 
 test('紙を出すと、端の面の渦の手前側が下へ動き、ロールが細くなる', () => {
   const roll = createRollMesh()
@@ -21,15 +21,6 @@ test('紙を出すと、端の面の渦の手前側が下へ動き、ロール�
   roll.update(5)
   expect(paper.scale.y).toBeCloseTo(0.0413824, 6)
   expect(paper.scale.z).toBeCloseTo(0.0413824, 6)
-})
-
-test('出し切ると紙が消えて芯だけが残り、戻すと紙が現れる', () => {
-  const roll = createRollMesh()
-  roll.update(0)
-  expect(roll.object.getObjectByName('paper')!.visible).toBe(false)
-  expect(roll.object.getObjectByName('core')!.visible).toBe(true)
-  roll.update(10)
-  expect(roll.object.getObjectByName('paper')!.visible).toBe(true)
 })
 
 test('ロールの表面には紙のほかに何も重ねず、どの向きから見ても紙だけがある', () => {
@@ -86,18 +77,20 @@ test('左右の端の面の渦はロールの回転に合わせて回り、細�
   }
 })
 
-test('出し切ると、端の面も消えて芯だけが残る', () => {
+test('出し切ると、紙も端の面も消えて芯だけが残り、戻すと現れる', () => {
   const roll = createRollMesh()
   roll.update(0)
   expect(hitFromRight(roll.object, 0.0185, 0)).toBe('core')
+  expect(roll.object.getObjectByName('core')!.visible).toBe(true)
+  expect(roll.object.getObjectByName('paper')!.visible).toBe(false)
   expect(roll.object.getObjectByName('ends')!.visible).toBe(false)
   roll.update(10)
+  expect(roll.object.getObjectByName('paper')!.visible).toBe(true)
   expect(roll.object.getObjectByName('ends')!.visible).toBe(true)
 })
 
 test('手前のホルダーの腕が隠すのは、端の面の 1 割までに収まる', () => {
-  const camera = createCamera()
-  fitCamera(camera, 390, 844)
+  const camera = cameraOf(390, 844)
   const holder = createHolder()
   holder.updateMatrixWorld(true)
   let total = 0

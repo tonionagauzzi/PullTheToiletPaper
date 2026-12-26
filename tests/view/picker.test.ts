@@ -2,19 +2,17 @@ import { describe, expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
 import type { ScreenPoint, Vec3 } from '../../src/logic/paper'
 import { radiusAt } from '../../src/logic/roll'
-import { Session } from '../../src/logic/session'
-import { createCamera, fitCamera } from '../../src/view/camera'
 import { DragPlane, pickPaper, toScreen, type Viewport } from '../../src/view/picker'
-import { feed, hang } from '../logic/clothHelpers'
+import { feed, hang, startSession } from '../logic/clothHelpers'
+import { cameraOf } from './viewHelpers'
 
 function viewportOf(width: number, height: number): Viewport {
-  const camera = createCamera()
-  fitCamera(camera, width, height)
-  return { camera, width, height }
+  return { camera: cameraOf(width, height), width, height }
 }
 
 const rows = new Cloth().rows()
 const tip = rows[rows.length - 1]
+const looped = [0.36, 0.3, 0.24, 0.18, 0.12, 0.18, 0.24, 0.3].map((y, i) => ({ x: 0, y, z: 0.06 + 0.01 * i }))
 
 describe.each([[390, 844], [320, 900], [844, 390]])('%d × %d の画面', (width, height) => {
   const viewport = viewportOf(width, height)
@@ -43,18 +41,12 @@ describe.each([[390, 844], [320, 900], [844, 390]])('%d × %d の画面', (width
     }
   })
 
-  test('先端の下は、左右の端でも 24 px までつかめる', () => {
-    for (const x of [-0.057, 0.057]) {
+  test('先端の下は、左右の端でも 24 px までつかめ、その先の背景ではつかめない', () => {
+    for (const x of [-0.057, 0, 0.057]) {
       const at = toScreen({ ...tip, x }, viewport)
       expect(pick(at.x, at.y + 23)).toEqual(tip)
       expect(pick(at.x, at.y + 25)).toBeNull()
     }
-  })
-
-  test('先端の下も 24 px までつかめ、その先の背景ではつかめない', () => {
-    const { x, y } = toScreen(tip, viewport)
-    expect(pick(x, y + 23)).toEqual(tip)
-    expect(pick(x, y + 25)).toBeNull()
   })
 
   test('ロールの正面に触れると、出口の行をつかむ', () => {
@@ -93,8 +85,7 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
   const viewport = viewportOf(width, height)
 
   function pull(fromY: number, pixels: number): number {
-    const paper = new Cloth()
-    const session = new Session(paper)
+    const { cloth: paper, session } = startSession()
     session.grab(paper.rows()[0])
     session.moveHand({ x: 0, y: -0.44, z: 0.1 })
     session.advance(40)
@@ -160,7 +151,6 @@ test('横へずれて揺れている紙は、見えている場所でつかめ�
 
 test('持ち上げて折れ返した紙は、先端より下に垂れた輪でもつかめる', () => {
   const viewport = viewportOf(390, 844)
-  const looped = [0.36, 0.3, 0.24, 0.18, 0.12, 0.18, 0.24, 0.3].map((y, i) => ({ x: 0, y, z: 0.06 + 0.01 * i }))
   expect(pickPaper(toScreen(looped[4], viewport), looped, 0.055, viewport)).toEqual(looped[4])
 })
 
@@ -177,9 +167,7 @@ test('画面で同じ高さに 2 か所ある紙は、高さが近い方では�
 
 test.each([[375, 812], [390, 844], [360, 880], [320, 568], [320, 900]])('%d × %d の画面で、下の端でつかんで上の端まで持ち上げても、紙の先端が見えない', (width, height) => {
   const viewport = viewportOf(width, height)
-  const cloth = new Cloth()
-  const session = new Session(cloth)
-  hang(cloth, session)
+  const { cloth, session } = hang()
   const start = { x: width / 2, y: height * 0.99 }
   const point = pickPaper(start, cloth.rows(), radiusAt(session.remaining), viewport)!
   const plane = new DragPlane(point, start, viewport)
@@ -196,9 +184,7 @@ describe.each([[1080, 1920], [1440, 2560]])('行の間隔が広く見える %d �
   const viewport = viewportOf(width, height)
 
   function hanging(): { rows: readonly Vec3[]; radius: number } {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
-    hang(cloth, session)
+    const { cloth, session } = hang()
     return { rows: cloth.rows(), radius: radiusAt(session.remaining) }
   }
 
@@ -269,7 +255,6 @@ test('横へ大きくずれた行の間でも、見えている紙の端まで�
 
 test('折り返して重なって見える紙でも、触れた場所にある行をつかむ', () => {
   const viewport = viewportOf(1080, 1920)
-  const looped = [0.36, 0.3, 0.24, 0.18, 0.12, 0.18, 0.24, 0.3].map((y, i) => ({ x: 0, y, z: 0.06 + 0.01 * i }))
   for (const row of looped) {
     expect(pickPaper(toScreen(row, viewport), looped, 0.055, viewport)).toBe(row)
   }

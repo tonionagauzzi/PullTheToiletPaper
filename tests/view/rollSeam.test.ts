@@ -2,10 +2,10 @@ import { DataTexture, MathUtils, type Mesh, type MeshLambertMaterial, Raycaster,
 import { expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
 import { radiusAt, rotationAt } from '../../src/logic/roll'
-import { createCamera, fitCamera } from '../../src/view/camera'
 import { createPaperMesh } from '../../src/view/paperMesh'
 import { createRollMesh } from '../../src/view/rollMesh'
 import { feed } from '../logic/clothHelpers'
+import { cameraOf } from './viewHelpers'
 
 const LENGTHS = [10, 9.99, 9.943, 9.7, 7.31, 5, 2.047, 0.5, 0.05, 0.001]
 // 模様の切れ目はちょうど出口にあるので、わずかに上を測る
@@ -78,8 +78,7 @@ test.each([
 ])('%sの画面で、垂れた紙の上端のすぐ上に見えるロールは、紙の続きの位置を示す', (_, width, height) => {
   const { paper, map, show } = setup()
   const hanging = hangingPaper()
-  const camera = createCamera()
-  fitCamera(camera, width, height)
+  const camera = cameraOf(width, height)
   let last = 10
   for (const remaining of LENGTHS) {
     feed(hanging.cloth, last, remaining, 0.02)

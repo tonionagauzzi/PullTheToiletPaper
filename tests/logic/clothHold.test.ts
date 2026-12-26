@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
 import type { Vec3 } from '../../src/logic/paper'
-import { Session } from '../../src/logic/session'
-import { expectOutsideObstacles, feed, hang, stretchOf, surfaceOf } from './clothHelpers'
+import type { Session } from '../../src/logic/session'
+import { expectOutsideObstacles, feed, hang, rest, startSession, stretchOf, surfaceOf } from './clothHelpers'
 
 function pullAll(session: Session, onStep: () => void): void {
   const finished = () => session.state === 'empty'
@@ -45,8 +45,7 @@ describe('つかむ', () => {
   })
 
   test('つかんだ行は、届く範囲で指と同じ位置に来る', () => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
+    const { cloth, session } = startSession()
     session.grab(cloth.rows()[3])
     const hand: Vec3 = { x: 0.05, y: 0.1, z: 0.1 }
     session.moveHand(hand)
@@ -56,8 +55,7 @@ describe('つかむ', () => {
   })
 
   test('左右に速く振っても、伸びは 10% 未満で、ロールと壁を突き抜けず、離すと静かになる', () => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
+    const { cloth, session } = startSession()
     session.grab(cloth.rows()[4])
     for (let step = 1; step <= 360; step++) {
       const time = step / 120
@@ -75,8 +73,7 @@ describe('つかむ', () => {
     ['たるませて', { x: 0.1, y: 0.25, z: 0.12 }],
     ['張って', { x: 0.13, y: 0.05, z: 0.1 }],
   ])('%s持ったまま指を止めると、紙は 4 秒以内に動かなくなる', (_, hand) => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
+    const { cloth, session } = startSession()
     session.grab(cloth.rows()[4])
     session.moveHand({ x: 0, y: 0, z: 0.1 })
     session.advance(60)
@@ -90,9 +87,7 @@ describe('つかむ', () => {
   })
 
   test('長く垂れた紙を上下左右に激しく振っても、先端は画面の下の外に留まる', () => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
-    hang(cloth, session)
+    const { cloth, session } = hang()
     session.grab(cloth.rows()[12])
     let highest = -1
     for (let step = 1; step <= 360; step++) {
@@ -105,8 +100,7 @@ describe('つかむ', () => {
   })
 
   test('指がロールの奥や中に入っても、紙はロールの手前に留まる', () => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
+    const { cloth, session } = startSession()
     session.grab(cloth.rows()[4])
     for (const hand of [{ x: 0, y: 0.36, z: -0.05 }, { x: 0.05, y: 0.5, z: -0.3 }, { x: 0, y: 0.3, z: -0.8 }, { x: 0, y: 0.1, z: -0.8 }]) {
       session.moveHand(hand)
@@ -139,8 +133,7 @@ describe('つかむ', () => {
 
 describe('引き出し続ける', () => {
   test('最大の速さで 10 m を出し切っても、値が壊れず、計算する行は 96 を超えない', () => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
+    const { cloth, session } = startSession()
     pullAll(session, () => {
       expect(cloth.rowCount).toBeLessThanOrEqual(96)
       expectOutsideObstacles(cloth, session.remaining)
@@ -150,8 +143,7 @@ describe('引き出し続ける', () => {
 
   test('同じ入力なら、同じ結果になる', () => {
     const run = () => {
-      const cloth = new Cloth()
-      const session = new Session(cloth)
+      const { cloth, session } = startSession()
       session.grab(cloth.rows()[3])
       for (let step = 0; step < 240; step++) {
         session.moveHand({ x: 0.1 * Math.sin(step / 9), y: 0.3 - step / 500, z: 0.08 })
@@ -167,8 +159,7 @@ describe('引き出し続ける', () => {
 
 describe('使い切る', () => {
   test('紙の終わりがロールから離れて落ち、画面から消えたあと、最初の形に戻る', () => {
-    const cloth = new Cloth()
-    const session = new Session(cloth)
+    const { cloth, session } = startSession()
     pullAll(session, () => {})
     expect(cloth.rows()).toEqual([])
     const topOf = () => surfaceOf(cloth).at(0, 2)[1]
@@ -193,7 +184,7 @@ describe('使い切る', () => {
     const highest = () => Math.max(...surfaceOf(cloth).all.map(([, y]) => y))
     expect(highest()).toBeGreaterThan(0.09)
     expect(highest()).toBeLessThan(0.25)
-    for (let step = 0; step < 60; step++) cloth.advance({ feed: 0, remaining: 0, hand: null })
+    rest(cloth, 0, 60)
     expect(highest()).toBeLessThan(-0.2)
   })
 })

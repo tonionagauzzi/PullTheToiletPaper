@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
 import { createPaperMesh } from '../../src/view/paperMesh'
 import { createSeamTexture } from '../../src/view/seamTexture'
+import { feed } from '../logic/clothHelpers'
 
 function setup() {
   const cloth = new Cloth()
@@ -58,11 +59,7 @@ test('模様は紙の長さ 0.228 m ごとに繰り返し、行が増えても�
 
 test('先端側の行を外しても、残った行の模様の位置は変わらない', () => {
   const { cloth, paper, drawn, seamAt } = setup()
-  let remaining = 10
-  for (let step = 0; step < 200; step++) {
-    remaining -= 0.02
-    cloth.advance({ feed: 0.02, remaining, hand: null })
-  }
+  feed(cloth, 10, 6, 0.02)
   paper.update()
   expect(cloth.rowCount).toBeLessThan(200)
   for (const v of drawn()) {

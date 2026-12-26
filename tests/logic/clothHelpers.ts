@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
-import type { Cloth } from '../../src/logic/cloth'
+import { Cloth } from '../../src/logic/cloth'
 import { radiusAt } from '../../src/logic/roll'
-import type { Session } from '../../src/logic/session'
+import { Session } from '../../src/logic/session'
 
 export function surfaceOf(cloth: Cloth) {
   const { columns } = cloth
@@ -45,12 +45,19 @@ export function rest(cloth: Cloth, remaining: number, steps: number): void {
   for (let step = 0; step < steps; step++) cloth.advance({ feed: 0, remaining, hand: null })
 }
 
-export function hang(cloth: Cloth, session: Session): void {
+export function startSession() {
+  const cloth = new Cloth()
+  return { cloth, session: new Session(cloth) }
+}
+
+export function hang() {
+  const { cloth, session } = startSession()
   for (let pull = 0; pull < 3; pull++) {
     session.grab(cloth.rows()[0])
     session.moveHand({ x: 0, y: -0.44, z: 0.1 })
     session.advance(40)
     session.release(true)
-    for (let step = 0; step < 120; step++) session.advance(1)
+    session.advance(120)
   }
+  return { cloth, session }
 }

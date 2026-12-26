@@ -1,15 +1,11 @@
 import { Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
+import { MAX_HANGING_LENGTH } from '../../src/config'
 import { Cloth } from '../../src/logic/cloth'
-import { createCamera, fitCamera } from '../../src/view/camera'
+import { feed, rest } from '../logic/clothHelpers'
+import { cameraOf } from './viewHelpers'
 
 const STATUS_BAR_HEIGHT = 0.08
-
-function cameraOf(width: number, height: number) {
-  const camera = createCamera()
-  fitCamera(camera, width, height)
-  return camera
-}
 
 function project(width: number, height: number, x: number, y: number, z: number) {
   const point = new Vector3(x, y, z).project(cameraOf(width, height))
@@ -50,14 +46,16 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
 
   test.each([9.3, 5, 0.01])('残り %d m のとき、垂れた紙の下端は画面の下の外にある', (remaining) => {
     const cloth = new Cloth()
-    for (let left = 10; left > remaining; ) {
-      const feed = Math.min(0.02, left - remaining)
-      left -= feed
-      cloth.advance({ feed, remaining: left, hand: null })
-    }
-    for (let step = 0; step < 240; step++) cloth.advance({ feed: 0, remaining, hand: null })
+    feed(cloth, 10, remaining, 0.02)
+    rest(cloth, remaining, 240)
     const { y, z } = cloth.rows().at(-1)!
     for (const x of [-0.057, 0.057]) expect(at(x, y, z).y).toBeGreaterThan(1.1)
+  })
+
+  test('ロールの中心から、垂れた紙を計算から外せる長さだけ下は、壁際でも手前でも画面の下の外にある', () => {
+    for (const x of [-0.057, 0.057]) {
+      for (const z of [-0.08, 0, 0.057]) expect(at(x, 0.36 - MAX_HANGING_LENGTH, z).y).toBeGreaterThan(1)
+    }
   })
 
   test('ロールの上端は、画面の上から 8% のステータスバーや切り欠きにかからない', () => {

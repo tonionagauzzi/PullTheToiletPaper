@@ -3,6 +3,7 @@ import { attributes, BASE, distFiles, metaContent, readDist } from './helpers'
 
 describe('公開する HTML', () => {
   const html = readDist('index.html')
+  const css = distFiles().filter((file) => file.endsWith('.css')).map(readDist).join('')
 
   test('参照するファイルはすべてサブパスで始まり、実在する', () => {
     const references = [
@@ -24,7 +25,6 @@ describe('公開する HTML', () => {
   })
 
   test('背景は淡い水色にする', () => {
-    const css = distFiles().filter((file) => file.endsWith('.css')).map(readDist).join('')
     expect(css.toLowerCase()).toContain('#dff1f7')
   })
 
@@ -47,7 +47,6 @@ describe('公開する HTML', () => {
   test.each(['touch-action:none', 'overscroll-behavior:none', 'overflow:hidden', '-webkit-touch-callout:none', /(?<![-\w])user-select:none/])(
     '公開する CSS に %s がある',
     (declaration) => {
-      const css = distFiles().filter((file) => file.endsWith('.css')).map(readDist).join('')
       expect(css.replaceAll(/\s/g, '')).toMatch(declaration)
     },
   )
