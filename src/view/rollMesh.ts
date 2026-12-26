@@ -12,7 +12,7 @@ import {
   RingGeometry,
   Shape,
 } from 'three'
-import { CORE_RADIUS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
+import { CORE_RADIUS, CORE_THICKNESS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
 import { lengthAtExit, radiusAt, rotationAt } from '../logic/roll'
 import { seamRepeats } from '../logic/seam'
 import { PAPER_COLOR } from './paperMesh'
@@ -20,7 +20,6 @@ import { createSeamTexture } from './seamTexture'
 
 const SEGMENTS = 48
 const CORE_LENGTH = 0.116
-const CORE_THICKNESS = 0.003
 const CORE_COLOR = '#C9A27A'
 const SPIRAL_STEPS = 5 * SEGMENTS
 const SPIRAL_WIDTH = 0.0008

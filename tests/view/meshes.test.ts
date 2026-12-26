@@ -1,4 +1,4 @@
-import { MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
+import { Box3, MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { radiusAt, rotationAt } from '../../src/logic/roll'
 import { createHolder } from '../../src/view/holder'
@@ -89,7 +89,31 @@ test('出し切ると、紙も端の面も消えて芯だけが残り、戻す�
   expect(roll.object.getObjectByName('ends')!.visible).toBe(true)
 })
 
-test('手前のホルダーの腕が隠すのは、端の面の 1 割までに収まる', () => {
+function radiiOf(mesh: Mesh): { smallest: number; largest: number } {
+  const { position } = mesh.geometry.attributes
+  const radii = Array.from({ length: position.count }, (_, i) => Math.hypot(position.getY(i), position.getZ(i)))
+  return { smallest: Math.min(...radii), largest: Math.max(...radii) }
+}
+
+test('ホルダーの棒は芯の穴より細く、穴の半径の 9 割以上の太さがある', () => {
+  const bar = createHolder().getObjectByName('bar') as Mesh
+  const core = createRollMesh().object.getObjectByName('core') as Mesh
+  const hole = radiiOf(core).smallest
+  expect(hole).toBeCloseTo(0.017, 6)
+  expect(radiiOf(bar).largest).toBeLessThan(hole)
+  expect(radiiOf(bar).largest).toBeGreaterThanOrEqual(0.9 * hole)
+})
+
+test('ホルダーの腕は、芯の端に食い込まない', () => {
+  const arms = createHolder().getObjectsByProperty('name', 'arm')
+  expect(arms).toHaveLength(2)
+  for (const arm of arms) {
+    const { min, max } = new Box3().setFromObject(arm)
+    expect(Math.min(Math.abs(min.x), Math.abs(max.x))).toBeGreaterThan(0.058)
+  }
+})
+
+test('手前のホルダーの腕と棒が隠すのは、端の面の 1 割までに収まる', () => {
   const camera = cameraOf(390, 844)
   const holder = createHolder()
   holder.updateMatrixWorld(true)
@@ -97,7 +121,8 @@ test('手前のホルダーの腕が隠すのは、端の面の 1 割までに�
   let hidden = 0
   for (let y = -0.054; y <= 0.054; y += 0.002) {
     for (let z = -0.054; z <= 0.054; z += 0.002) {
-      if (Math.hypot(y, z) > 0.055) continue
+      const radius = Math.hypot(y, z)
+      if (radius < 0.02 || radius > 0.055) continue
       const point = new Vector3(0.057, 0.36 + y, z)
       const toPoint = point.clone().sub(camera.position)
       const hits = new Raycaster(camera.position, toPoint.clone().normalize(), 0, toPoint.length()).intersectObject(holder)
