@@ -39,6 +39,15 @@ describe('つかむ', () => {
     expect(cloth.demand({ ...point, y: point.y - 0.13 })).toBeCloseTo(0.03, 3)
   })
 
+  test.each([0, 1, 2, 3, 4, 5, 6])('最初の状態で %d 行目に触れて離すだけなら、紙は出ず、手つかずのまま', (row) => {
+    const { cloth, session } = startSession()
+    session.grab(cloth.rows()[row])
+    session.advance(30)
+    session.release(false)
+    expect(session.remaining).toBe(10)
+    expect(session.fresh).toBe(true)
+  })
+
   test('ロールの上へ持ち上げるときは、表面を回り込む長さを求める', () => {
     const { cloth } = grabbed(0)
     expect(cloth.demand({ x: 0, y: 0.42, z: 0 })).toBeCloseTo(0.0902, 4)

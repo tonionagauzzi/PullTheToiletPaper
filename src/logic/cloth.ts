@@ -163,7 +163,9 @@ export class Cloth implements Paper, PaperSurface {
   demand(hand: Vec3): number {
     if (this.heldRow < 0) return 0
     const reach = pathLength(hand.x, hand.y - ROLL_HEIGHT, this.frontOf(hand.y, hand.z), this.surface())
-    return Math.max(0, reach - this.distanceOf(this.heldRow))
+    const shortage = reach - this.distanceOf(this.heldRow)
+    // 座標の丸め誤差まで紙として出すと、触れただけのロールが手つかずでなくなる
+    return shortage > 1e-6 ? shortage : 0
   }
 
   advance({ feed, remaining, hand }: PaperStep): void {
