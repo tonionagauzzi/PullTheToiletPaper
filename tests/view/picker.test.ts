@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest'
+import { Cloth } from '../../src/logic/cloth'
+import { radiusAt } from '../../src/logic/roll'
 import { Session } from '../../src/logic/session'
 import { Strip } from '../../src/logic/strip'
 import { createCamera, fitCamera } from '../../src/view/camera'
 import { DragPlane, pickPaper, toScreen, type Viewport } from '../../src/view/picker'
+import { hang } from '../logic/clothHelpers'
 
 function viewportOf(width: number, height: number): Viewport {
   const camera = createCamera()
@@ -138,4 +141,48 @@ test.each([
 
 test('大きさが 0 のキャンバスではつかめない', () => {
   expect(pickPaper({ x: 0, y: 0 }, rows, 0.055, { ...viewportOf(390, 844), width: 0, height: 0 })).toBeNull()
+})
+
+test('横へずれて揺れている紙は、見えている場所でつかめ、元の場所ではつかめない', () => {
+  const viewport = viewportOf(390, 844)
+  const swung = Array.from({ length: 20 }, (_, i) => ({ x: 0.006 * i, y: 0.36 - 0.02 * i, z: 0.06 }))
+  const low = swung[18]
+  const seen = toScreen(low, viewport)
+  expect(pickPaper(seen, swung, 0.055, viewport)).toEqual(low)
+  const left = toScreen({ ...low, x: low.x - 0.057 }, viewport)
+  expect(pickPaper({ x: left.x - 40, y: left.y }, swung, 0.055, viewport)).toBeNull()
+})
+
+test('持ち上げて折れ返した紙は、先端より下に垂れた輪でもつかめる', () => {
+  const viewport = viewportOf(390, 844)
+  const looped = [0.36, 0.3, 0.24, 0.18, 0.12, 0.18, 0.24, 0.3].map((y, i) => ({ x: 0, y, z: 0.06 + 0.01 * i }))
+  expect(pickPaper(toScreen(looped[4], viewport), looped, 0.055, viewport)).toEqual(looped[4])
+})
+
+test('画面で同じ高さに 2 か所ある紙は、高さが近い方ではなく、触れた場所にある方をつかむ', () => {
+  const viewport = viewportOf(390, 844)
+  const touched = { x: 0.15, y: 0.2, z: 0.06 }
+  const right = toScreen({ ...touched, x: 0.207 }, viewport)
+  const at = { x: right.x, y: right.y + 10 }
+  const beside = Array.from({ length: 21 }, (_, i) => ({ x: 0, y: 0.3 - 0.01 * i, z: 0.06 }))
+  const heights = beside.map((row) => Math.abs(toScreen({ ...row, x: 0.057 }, viewport).y - at.y))
+  expect(Math.min(...heights)).toBeLessThan(10)
+  expect(pickPaper(at, [...beside, touched], 0.055, viewport)).toEqual(touched)
+})
+
+test.each([[375, 812], [390, 844], [360, 880], [320, 568], [320, 900]])('%d × %d の画面で、下の端でつかんで上の端まで持ち上げても、紙の先端が見えない', (width, height) => {
+  const viewport = viewportOf(width, height)
+  const cloth = new Cloth()
+  const session = new Session(cloth)
+  hang(cloth, session)
+  const start = { x: width / 2, y: height * 0.99 }
+  const point = pickPaper(start, cloth.rows(), radiusAt(session.remaining), viewport)!
+  const plane = new DragPlane(point, start, viewport)
+  session.grab(point)
+  for (let frame = 1; frame <= 120; frame++) {
+    const y = start.y + (height * 0.02 - start.y) * Math.min(1, frame / 12)
+    session.moveHand(plane.toWorld({ x: start.x, y }, viewport))
+    session.advance(2)
+    expect(toScreen(cloth.rows().at(-1)!, viewport).y).toBeGreaterThan(height)
+  }
 })

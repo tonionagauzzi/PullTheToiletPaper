@@ -12,19 +12,18 @@ export function toScreen(point: Vec3, { camera, width, height }: Viewport): Scre
 export function pickPaper(at: ScreenPoint, rows: readonly Vec3[], radius: number, viewport: Viewport): Vec3 | null {
   if (rows.length === 0 || viewport.width === 0 || viewport.height === 0) return null
 
-  // 斜めから見ると行が画面で傾くので、行の中心ではなく、触れた横位置での行の高さと比べる
-  const distances = rows.map((row) => Math.abs(at.y - edgesOf(row, viewport).yAt(at.x)))
-  const nearest = rows[distances.indexOf(Math.min(...distances))]
-  const { left, right } = edgesOf(nearest, viewport)
-  const top = edgesOf(rollTop(radius, viewport), viewport).yAt(at.x)
-  const bottom = edgesOf(rows[rows.length - 1], viewport).yAt(at.x)
-  const inside =
-    at.x >= left - PICK_MARGIN &&
-    at.x <= right + PICK_MARGIN &&
-    at.y >= top - PICK_MARGIN &&
-    at.y <= bottom + PICK_MARGIN
-  if (inside) return nearest
-  return hitsRollEnd(at, radius, viewport) ? rows[0] : null
+  let nearest = rows[0]
+  let shortest = Infinity
+  for (const row of rows) {
+    const { left, right, yAt } = edgesOf(row, viewport)
+    // 斜めから見ると行が画面で傾くので、行の中心ではなく、触れた横位置での行の高さと比べる
+    const distance = Math.hypot(Math.max(left - at.x, 0, at.x - right), at.y - yAt(at.x))
+    if (distance >= shortest) continue
+    shortest = distance
+    nearest = row
+  }
+  if (shortest <= PICK_MARGIN) return nearest
+  return hitsRollFront(at, radius, viewport) || hitsRollEnd(at, radius, viewport) ? rows[0] : null
 }
 
 function edgesOf(center: Vec3, viewport: Viewport): { left: number; right: number; yAt(x: number): number } {
@@ -40,6 +39,12 @@ function edgesOf(center: Vec3, viewport: Viewport): { left: number; right: numbe
 function rollTop(radius: number, { camera }: Viewport): Vec3 {
   const { y, z } = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1).setX(0).setLength(radius)
   return { x: 0, y: ROLL_HEIGHT + y, z }
+}
+
+function hitsRollFront(at: ScreenPoint, radius: number, viewport: Viewport): boolean {
+  const { left, right, yAt } = edgesOf({ x: 0, y: ROLL_HEIGHT, z: radius }, viewport)
+  const top = edgesOf(rollTop(radius, viewport), viewport).yAt(at.x)
+  return at.x >= left - PICK_MARGIN && at.x <= right + PICK_MARGIN && at.y >= top - PICK_MARGIN && at.y <= yAt(at.x)
 }
 
 function hitsRollEnd(at: ScreenPoint, radius: number, viewport: Viewport): boolean {
