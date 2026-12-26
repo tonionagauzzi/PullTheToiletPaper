@@ -1,3 +1,4 @@
+import { registerSW } from 'virtual:pwa-register'
 import './style.css'
 import { PaperSound } from './audio/paperSound'
 import { attachPointer, onEveryTouch, suppressBrowserGestures } from './input/pointer'
@@ -7,7 +8,7 @@ import { FrameMeter } from './logic/meter'
 import { radiusAt } from './logic/roll'
 import { Session } from './logic/session'
 import { PullMonitor } from './logic/sound'
-import { registerServiceWorker } from './pwa/update'
+import { Updates } from './pwa/update'
 import { createDebugLabel, formatReport } from './view/debugLabel'
 import { createPaperMesh } from './view/paperMesh'
 import { DragPlane, pickPaper } from './view/picker'
@@ -37,6 +38,11 @@ const showDebug = new URLSearchParams(location.search).has('debug') ? createDebu
 const monitor = new PullMonitor()
 const sound = new PaperSound(() => new AudioContext(), Math.random)
 
+const updates = new Updates(
+  { register: registerSW, workers: navigator.serviceWorker, reload: () => location.reload() },
+  () => session.fresh,
+)
+
 const loop = new FrameLoop(
   (callback) => requestAnimationFrame(callback),
   (id) => cancelAnimationFrame(id),
@@ -51,6 +57,7 @@ const loop = new FrameLoop(
       monitor.advance(session.remaining, steps)
       sound.update(monitor.speed, monitor.turned)
     }
+    updates.apply()
     if (session.idle) meter.pause()
     return !session.idle
   },
@@ -91,10 +98,9 @@ document.addEventListener('visibilitychange', () => {
     meter.pause()
   } else {
     loop.wake()
+    updates.check()
   }
 })
 
 // 隠れている間に描画の資源を失うと、ループが止まったままでは画面が空になる
 canvas.addEventListener('webglcontextrestored', () => loop.wake())
-
-registerServiceWorker()
