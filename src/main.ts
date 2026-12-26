@@ -43,8 +43,10 @@ const loop = new FrameLoop(
 attachPointer(canvas, {
   down(at) {
     const point = pickPaper(at, paper.rows(), radiusAt(session.remaining), viewport())
-    if (point && session.grab(point)) plane = new DragPlane(point, at, viewport())
     loop.wake()
+    if (!point || !session.grab(point)) return false
+    plane = new DragPlane(point, at, viewport())
+    return true
   },
   move(at) {
     if (plane) session.moveHand(plane.toWorld(at, viewport()))

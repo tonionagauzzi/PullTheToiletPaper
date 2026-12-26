@@ -1,7 +1,7 @@
 import type { ScreenPoint } from '../logic/paper'
 
 export interface PointerHandlers {
-  down(at: ScreenPoint): void
+  down(at: ScreenPoint): boolean
   move(at: ScreenPoint): void
   up(cancelled: boolean): void
 }
@@ -23,9 +23,10 @@ export function attachPointer(canvas: HTMLElement, handlers: PointerHandlers): v
       trackedId = null
       handlers.up(true)
     }
+    // 背景に置いた指まで追うと、別の指で紙をつかめなくなる
+    if (!handlers.down(screenPoint(event))) return
     trackedId = event.pointerId
     canvas.setPointerCapture(event.pointerId)
-    handlers.down(screenPoint(event))
   })
   canvas.addEventListener('pointermove', (event) => {
     if (event.pointerId === trackedId) handlers.move(screenPoint(event))

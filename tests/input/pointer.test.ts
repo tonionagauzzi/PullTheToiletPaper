@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { attachPointer, suppressBrowserGestures } from '../../src/input/pointer'
 
+const BACKGROUND = { clientX: 300 }
+
 function setup() {
   const captured: number[] = []
   const calls: unknown[][] = []
@@ -8,7 +10,10 @@ function setup() {
     setPointerCapture: (id: number) => captured.push(id),
   })
   attachPointer(canvas as unknown as HTMLElement, {
-    down: ({ x, y }) => calls.push(['down', x, y]),
+    down: ({ x, y }) => {
+      calls.push(['down', x, y])
+      return x !== BACKGROUND.clientX
+    },
     move: ({ x, y }) => calls.push(['move', x, y]),
     up: (cancelled) => calls.push(['up', cancelled]),
   })
@@ -37,6 +42,36 @@ test('2 本目の指は、触れても動かしても離しても無視する', 
   fire('pointerup', 2, { isPrimary: false })
   fire('pointermove', 1)
   expect(calls).toEqual([['down', 10, 20], ['move', 10, 20]])
+})
+
+test('何もつかまなかった指は、動かしても離しても伝えず、追いもしない', () => {
+  const { calls, captured, fire } = setup()
+  fire('pointerdown', 1, BACKGROUND)
+  fire('pointermove', 1)
+  fire('pointerup', 1)
+  fire('pointercancel', 1)
+  expect(captured).toEqual([])
+  expect(calls).toEqual([['down', 300, 20]])
+})
+
+test('背景に指を置いたままでも、2 本目の指でつかんで引ける', () => {
+  const { calls, captured, fire } = setup()
+  fire('pointerdown', 1, BACKGROUND)
+  fire('pointerdown', 2, { isPrimary: false })
+  fire('pointermove', 2, { isPrimary: false, clientY: 50 })
+  expect(captured).toEqual([2])
+  expect(calls).toEqual([['down', 300, 20], ['down', 10, 20], ['move', 10, 50]])
+})
+
+test('引いている間に背景の指を離しても、引く操作は続く', () => {
+  const { calls, fire } = setup()
+  fire('pointerdown', 1, BACKGROUND)
+  fire('pointerdown', 2, { isPrimary: false })
+  fire('pointerup', 1, BACKGROUND)
+  fire('lostpointercapture', 1, BACKGROUND)
+  fire('pointermove', 2, { isPrimary: false, clientY: 50 })
+  fire('pointerup', 2, { isPrimary: false })
+  expect(calls).toEqual([['down', 300, 20], ['down', 10, 20], ['move', 10, 50], ['up', false]])
 })
 
 test.each(['pointercancel', 'lostpointercapture'])('%s は取り消しとして伝える', (type) => {
