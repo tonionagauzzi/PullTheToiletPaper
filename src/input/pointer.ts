@@ -1,0 +1,46 @@
+import type { ScreenPoint } from '../logic/paper'
+
+export interface PointerHandlers {
+  down(at: ScreenPoint): void
+  move(at: ScreenPoint): void
+  up(cancelled: boolean): void
+}
+
+export function attachPointer(canvas: HTMLElement, handlers: PointerHandlers): void {
+  let trackedId: number | null = null
+
+  const finish = (cancelled: boolean) => ({ pointerId }: PointerEvent) => {
+    if (pointerId !== trackedId) return
+    trackedId = null
+    handlers.up(cancelled)
+  }
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return
+    if (trackedId !== null) {
+      if (!event.isPrimary) return
+      // 新しい主の指が来たなら、前の指は離れたのに通知が届いていない
+      trackedId = null
+      handlers.up(true)
+    }
+    trackedId = event.pointerId
+    canvas.setPointerCapture(event.pointerId)
+    handlers.down(screenPoint(event))
+  })
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerId === trackedId) handlers.move(screenPoint(event))
+  })
+  canvas.addEventListener('pointerup', finish(false))
+  canvas.addEventListener('pointercancel', finish(true))
+  canvas.addEventListener('lostpointercapture', finish(true))
+}
+
+export function suppressBrowserGestures(target: Document): void {
+  for (const type of ['touchmove', 'gesturestart', 'contextmenu']) {
+    target.addEventListener(type, (event) => event.preventDefault(), { passive: false })
+  }
+}
+
+function screenPoint({ clientX, clientY }: PointerEvent): ScreenPoint {
+  return { x: clientX, y: clientY }
+}
