@@ -1,6 +1,9 @@
-import { Box3, MathUtils, Vector3 } from 'three'
+import { Box3, MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
 import { expect, test } from 'vitest'
+import { radiusAt } from '../../src/logic/roll'
 import { Strip } from '../../src/logic/strip'
+import { createCamera, fitCamera } from '../../src/view/camera'
+import { createHolder } from '../../src/view/holder'
 import { createPaperMesh } from '../../src/view/paperMesh'
 import { createRollMesh } from '../../src/view/rollMesh'
 
@@ -52,4 +55,69 @@ test('最初の状態では、紙の出口から 20 度以内にロールの線�
     const { y, z } = line.getWorldPosition(new Vector3())
     expect(Math.abs(MathUtils.radToDeg(Math.atan2(y - 0.36, z)))).toBeGreaterThan(20)
   }
+})
+
+function hitFromRight(object: Object3D, y: number, z: number): string | undefined {
+  object.updateMatrixWorld(true)
+  return new Raycaster(new Vector3(1, 0.36 + y, z), new Vector3(-1, 0, 0)).intersectObject(object)[0]?.object.name
+}
+
+test.each([10, 5, 0.1])('残り %d m のとき、端の面は芯の外側から紙の表面まで広がり、芯の穴は抜けている', (remaining) => {
+  const roll = createRollMesh()
+  roll.update(remaining)
+  const radius = radiusAt(remaining)
+  expect(hitFromRight(roll.object, 0, 0)).toBeUndefined()
+  expect(hitFromRight(roll.object, 0.0185, 0)).toBe('core')
+  expect(['end', 'spiral']).toContain(hitFromRight(roll.object, (0.02 + radius) / 2, 0))
+  expect(hitFromRight(roll.object, radius + 0.001, 0)).toBeUndefined()
+})
+
+test('端の面の渦は紙と一緒に回り、細くなった紙からはみ出さない', () => {
+  const roll = createRollMesh()
+  const paper = roll.object.getObjectByName('paper')!
+  const spiral = roll.object.getObjectByName('spiral') as Mesh
+  for (const remaining of [10, 7, 3, 0.5]) {
+    roll.update(remaining)
+    expect(spiral.parent!.parent!.rotation.x).toBe(paper.rotation.x)
+    const { position } = spiral.geometry.attributes
+    const index = spiral.geometry.index!
+    const { start, count } = spiral.geometry.drawRange
+    let outermost = 0
+    for (let i = start; i < Math.min(start + count, index.count); i++) {
+      const vertex = index.getX(i)
+      outermost = Math.max(outermost, Math.hypot(position.getY(vertex), position.getZ(vertex)))
+    }
+    expect(outermost).toBeGreaterThan(radiusAt(remaining) - 0.002)
+    expect(outermost).toBeLessThanOrEqual(radiusAt(remaining) + 1e-6)
+  }
+})
+
+test('出し切ると、端の面も消えて芯だけが残る', () => {
+  const roll = createRollMesh()
+  roll.update(0)
+  expect(hitFromRight(roll.object, 0.0185, 0)).toBe('core')
+  expect(roll.object.getObjectByName('ends')!.visible).toBe(false)
+  roll.update(10)
+  expect(roll.object.getObjectByName('ends')!.visible).toBe(true)
+})
+
+test('手前のホルダーの腕が隠すのは、端の面の 1 割までに収まる', () => {
+  const camera = createCamera()
+  fitCamera(camera, 390, 844)
+  const holder = createHolder()
+  holder.updateMatrixWorld(true)
+  let total = 0
+  let hidden = 0
+  for (let y = -0.054; y <= 0.054; y += 0.002) {
+    for (let z = -0.054; z <= 0.054; z += 0.002) {
+      if (Math.hypot(y, z) > 0.055) continue
+      const point = new Vector3(0.057, 0.36 + y, z)
+      const toPoint = point.clone().sub(camera.position)
+      const hits = new Raycaster(camera.position, toPoint.clone().normalize(), 0, toPoint.length()).intersectObject(holder)
+      total++
+      if (hits.length > 0) hidden++
+    }
+  }
+  expect(hidden).toBeGreaterThan(0)
+  expect(hidden / total).toBeLessThan(0.1)
 })
