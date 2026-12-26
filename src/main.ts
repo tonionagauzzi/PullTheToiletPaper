@@ -1,10 +1,13 @@
 import './style.css'
-import { attachPointer, suppressBrowserGestures } from './input/pointer'
+import { PaperSound } from './audio/paperSound'
+import { SPEED_WINDOW, TIME_STEP } from './config'
+import { attachPointer, onEveryTouch, suppressBrowserGestures } from './input/pointer'
 import { Cloth } from './logic/cloth'
 import { FrameLoop } from './logic/frame'
 import { FrameMeter } from './logic/meter'
 import { radiusAt } from './logic/roll'
 import { Session } from './logic/session'
+import { PullMonitor } from './logic/sound'
 import { registerServiceWorker } from './pwa/update'
 import { createDebugLabel, formatReport } from './view/debugLabel'
 import { createPaperMesh } from './view/paperMesh'
@@ -32,6 +35,9 @@ function draw(): void {
 const meter = new FrameMeter()
 const showDebug = new URLSearchParams(location.search).has('debug') ? createDebugLabel(document.body) : null
 
+const monitor = new PullMonitor()
+const sound = new PaperSound(() => new AudioContext(), Math.random)
+
 const loop = new FrameLoop(
   (callback) => requestAnimationFrame(callback),
   (id) => cancelAnimationFrame(id),
@@ -42,6 +48,10 @@ const loop = new FrameLoop(
     if (report) showDebug?.(formatReport(report, paper.rowCount))
     // 120 Hz の画面では、1 刻みも進まず絵が変わらないフレームが混ざる
     if (steps > 0 || resumed) draw()
+    if (steps > 0) {
+      monitor.advance(session.remaining, steps)
+      sound.update(monitor.speed, monitor.turned)
+    }
     if (session.idle) meter.pause()
     return !session.idle
   },
@@ -65,6 +75,8 @@ attachPointer(canvas, {
   },
 })
 suppressBrowserGestures(document)
+// 紙に触れなかった指でも音を出せるようにする
+onEveryTouch(window, () => sound.unlock())
 
 new ResizeObserver(() => {
   stage.resize()
@@ -74,6 +86,9 @@ new ResizeObserver(() => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     loop.sleep()
+    sound.suspend()
+    // 隠れる前の速さが残っていると、戻って触れたときに、紙が動かなくても音が出る
+    monitor.advance(session.remaining, Math.ceil(SPEED_WINDOW / TIME_STEP))
     meter.pause()
   } else {
     loop.wake()

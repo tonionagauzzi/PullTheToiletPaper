@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { attachPointer, suppressBrowserGestures } from '../../src/input/pointer'
+import { attachPointer, onEveryTouch, suppressBrowserGestures } from '../../src/input/pointer'
 
 const BACKGROUND = { clientX: 300 }
 
@@ -102,4 +102,18 @@ test.each(['touchmove', 'gesturestart', 'contextmenu'])('%s の既定動作を�
   const event = new Event(type, { cancelable: true })
   target.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(true)
+})
+
+test('何もつかまない指でも、触れたときと離したときの両方で知らせる', () => {
+  const target = Object.assign(new EventTarget(), { setPointerCapture() {} })
+  let count = 0
+  attachPointer(target as unknown as HTMLElement, { down: () => false, move() {}, up() {} })
+  onEveryTouch(target, () => count++)
+  const counts = ['pointerdown', 'pointermove', 'pointerup', 'pointerdown', 'pointercancel', 'pointerdown', 'pointerup'].map(
+    (type) => {
+      target.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, button: 0, isPrimary: true }))
+      return count
+    },
+  )
+  expect(counts).toEqual([1, 1, 2, 3, 3, 4, 5])
 })

@@ -36,6 +36,11 @@ export function attachPointer(canvas: HTMLElement, handlers: PointerHandlers): v
   canvas.addEventListener('lostpointercapture', finish(true))
 }
 
+export function onEveryTouch(target: EventTarget, handler: () => void): void {
+  // 操作と認められるのが、触れたときか離したときかは、ブラウザで異なる
+  for (const type of ['pointerdown', 'pointerup']) target.addEventListener(type, () => handler())
+}
+
 export function suppressBrowserGestures(target: Document): void {
   for (const type of ['touchmove', 'gesturestart', 'contextmenu']) {
     target.addEventListener(type, (event) => event.preventDefault(), { passive: false })

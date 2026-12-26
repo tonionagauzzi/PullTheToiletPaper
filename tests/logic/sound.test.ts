@@ -29,6 +29,11 @@ test('こすれる音は、止まっていれば無音で、速いほど大き�
   }
 })
 
+test('0.625 m/s では、音量は上限の半分の 0.125、周波数は 1475 Hz になる', () => {
+  expect(rubVolumeAt(0.625)).toBeCloseTo(0.125, 10)
+  expect(rubFrequencyAt(0.625)).toBeCloseTo(1475, 10)
+})
+
 test('雑音は、渡した乱数を -1 から 1 に広げて並べる', () => {
   const values = [0, 0.25, 0.5, 0.75]
   const samples = new Float32Array(4)
