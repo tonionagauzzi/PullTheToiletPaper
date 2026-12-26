@@ -51,3 +51,19 @@ export const PICK_MARGIN = 24
 export const DRAG_PLANE_TILT = 10
 
 export const REPORT_INTERVAL = 500
+
+export const SPEED_WINDOW = 0.05
+export const RUB_FULL_SPEED = 2.5
+export const RUB_VOLUME = 0.25
+export const RUB_LOW_FREQUENCY = 900
+export const RUB_HIGH_FREQUENCY = 3200
+export const RUB_Q = 0.7
+export const RUB_SMOOTHING = 0.03
+export const NOISE_LENGTH = 2
+
+export const TURN_INTERVAL = 1 / 30
+export const TURN_VOLUME = 0.12
+export const TURN_FREQUENCY = 220
+export const TURN_ATTACK = 0.002
+export const TURN_HOLD = 0.008
+export const TURN_DECAY = 0.02
