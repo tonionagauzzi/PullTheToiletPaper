@@ -1,6 +1,5 @@
 import './style.css'
 import { PaperSound } from './audio/paperSound'
-import { SPEED_WINDOW, TIME_STEP } from './config'
 import { attachPointer, onEveryTouch, suppressBrowserGestures } from './input/pointer'
 import { Cloth } from './logic/cloth'
 import { FrameLoop } from './logic/frame'
@@ -88,7 +87,7 @@ document.addEventListener('visibilitychange', () => {
     loop.sleep()
     sound.suspend()
     // 隠れる前の速さが残っていると、戻って触れたときに、紙が動かなくても音が出る
-    monitor.advance(session.remaining, Math.ceil(SPEED_WINDOW / TIME_STEP))
+    monitor.clear()
     meter.pause()
   } else {
     loop.wake()

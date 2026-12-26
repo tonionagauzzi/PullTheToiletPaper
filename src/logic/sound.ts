@@ -56,6 +56,14 @@ export class PullMonitor {
     this.updateTurn(remaining, steps)
   }
 
+  clear(): void {
+    this.recentFeeds.fill(0)
+    this.currentSpeed = 0
+    this.stepsSinceTurn = TURN_STEPS
+    this.turnPending = false
+    this.turnedNow = false
+  }
+
   private updateSpeed(feed: number, steps: number): void {
     for (let i = 0; i < steps; i++) {
       this.recentFeeds[this.nextFeed] = feed / steps

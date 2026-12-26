@@ -91,6 +91,28 @@ test('上限で待たせた音は、紙が止まってからでも 1/30 秒以�
   }
 })
 
+test('記録を消すと、速さも待たせた音も残らず、次に引いた分から普段どおりに求める', () => {
+  const pending = Array.from({ length: 20 }, (_, i) => {
+    const { monitor, remaining } = pull(0.033, 1, i + 1, 1)
+    expect(monitor.speed).toBeGreaterThan(0)
+    monitor.clear()
+    expect(monitor).toMatchObject({ speed: 0, turned: false })
+    for (let step = 0; step < 20; step++) {
+      monitor.advance(remaining, 1)
+      expect(monitor).toMatchObject({ speed: 0, turned: false })
+    }
+    return { monitor, remaining }
+  })
+  const { monitor, remaining } = pending[0]
+  let turns = 0
+  for (let step = 1; step <= 30; step++) {
+    monitor.advance(remaining - step / 120, 1)
+    if (monitor.turned) turns++
+  }
+  expect(monitor.speed).toBeCloseTo(1, 5)
+  expect(turns).toBeGreaterThan(0)
+})
+
 test('出し切ったあとと新しいロールに戻るときは鳴らず、次のロールは最初と同じ時機に鳴る', () => {
   const paper: Paper = { settled: true, grab() {}, demand: () => 1, advance() {}, reset() {} }
   const session = new Session(paper)
