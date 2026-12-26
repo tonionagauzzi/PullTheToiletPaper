@@ -176,8 +176,7 @@ export class Cloth implements Paper, PaperSurface {
     // 今の出口から測ると、速く持ち上げたとき、出口が追いつくまでの間に紙が出てしまう
     const reach = this.reachFrom(this.tangentTo(hand.y, z), hand.x, hand.y, z)
     const shortage = reach - this.distanceOf(this.heldRow)
-    // 座標の丸め誤差まで紙として出すと、触れただけのロールが手つかずでなくなる
-    return shortage > 1e-6 ? shortage : 0
+    return Math.max(0, shortage)
   }
 
   advance({ feed, remaining, hand }: PaperStep): void {

@@ -166,22 +166,47 @@ describe('紙の離れる所', () => {
 })
 
 describe('持ち上げて下ろす', () => {
-  test.each([1, 12, 60, 240])('手つかずのロールで %d 刻みで上げて下ろしても、紙が張らなければ何も変わらない', (steps) => {
-    const started = startSession()
-    const { cloth, session } = started
-    const { from, moveTo } = lift(started, 6)
-    const check = () => {
-      expect(session.remaining).toBe(10)
-      expectOutsideObstacles(cloth, 10)
-    }
-    moveTo(TOP, steps, check)
-    moveTo(TOP, 60, check)
-    expect(cloth.exitAngle).toBeGreaterThan(2)
-    moveTo(from.y, steps, check)
-    moveTo(from.y, 60, check)
-    expect(cloth.exitAngle).toBe(0)
+  // 座標を 32 ビットで持つので、触れて離すだけでも、行によってはごくわずかに紙が出る
+  const pulledByTouch = (row: number) => {
+    const { cloth, session } = startSession()
+    session.grab(cloth.rows()[row])
+    session.advance(120)
     session.release(false)
-    expect(session.fresh).toBe(true)
+    return session.pulled
+  }
+
+  describe.each([1, 12, 60, 240])('新しいロールで %d 刻みで上げて下ろす', (steps) => {
+    test.each([
+      [1, 0.4],
+      [2, 0.4],
+      [3, 0.43],
+      [4, 0.45],
+      [5, 0.46],
+      [6, TOP],
+    ])('%d 行目を紙が張らない %d m まで上げても、出る紙は触れて離すだけのときと変わらない', (row, top) => {
+      const started = startSession()
+      const { cloth, session } = started
+      const { from, moveTo } = lift(started, row)
+      const check = () => expectOutsideObstacles(cloth, session.remaining)
+      moveTo(top, steps, check)
+      moveTo(top, 60, check)
+      expect(cloth.exitAngle).toBeGreaterThan(0.5)
+      moveTo(from.y, steps, check)
+      moveTo(from.y, 60, check)
+      expect(cloth.exitAngle).toBe(0)
+      session.release(false)
+      expect(Math.abs(session.pulled - pulledByTouch(row))).toBeLessThan(1e-9)
+    })
+  })
+
+  test.each([1, 3, 4])('丸め誤差の出ない %d 行目では、上げて下ろしてもロールは手つかずのまま', (row) => {
+    const started = startSession()
+    const { from, moveTo } = lift(started, row)
+    moveTo(0.4, 30)
+    moveTo(from.y, 30)
+    started.session.release(false)
+    expect(started.session.remaining).toBe(10)
+    expect(started.session.fresh).toBe(true)
   })
 
   test.each([1, 12, 60, 240])('長く垂れた紙を %d 刻みで上げて下ろしても、紙は出ず、音も鳴らない', (steps) => {
