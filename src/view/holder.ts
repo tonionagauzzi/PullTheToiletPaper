@@ -1,7 +1,7 @@
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, type Object3D } from 'three'
 import { ROLL_HEIGHT, WALL_Z } from '../config'
 
-const HOLDER_COLOR = '#FF8A3D'
+const HOLDER_COLOR = '#C4CCD0'
 const PLATE_WIDTH = 0.16
 const PLATE_HEIGHT = 0.05
 const PLATE_THICKNESS = 0.008
