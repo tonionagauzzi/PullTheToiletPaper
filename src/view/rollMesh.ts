@@ -10,14 +10,13 @@ import {
   RingGeometry,
   Shape,
 } from 'three'
-import { CORE_RADIUS, CORE_THICKNESS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
+import { CORE_HOLE_RADIUS, CORE_LENGTH, CORE_RADIUS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
 import { lengthAtExit, radiusAt } from '../logic/roll'
 import { seamRepeats } from '../logic/seam'
 import { PAPER_COLOR } from './paperMesh'
 import { createSeamTexture } from './seamTexture'
 
 const SEGMENTS = 48
-const CORE_LENGTH = 0.116
 const CORE_COLOR = '#C9A27A'
 
 export function createRollMesh(): { readonly object: Object3D; update(remaining: number, exitAngle: number): void } {
@@ -66,7 +65,7 @@ function createSurface(): BufferGeometry {
 
 function createCore(): Mesh {
   const ring = new Shape().absarc(0, 0, CORE_RADIUS, 0, 2 * Math.PI)
-  ring.holes.push(new Path().absarc(0, 0, CORE_RADIUS - CORE_THICKNESS, 0, 2 * Math.PI))
+  ring.holes.push(new Path().absarc(0, 0, CORE_HOLE_RADIUS, 0, 2 * Math.PI))
   const geometry = new ExtrudeGeometry(ring, { depth: CORE_LENGTH, bevelEnabled: false, curveSegments: SEGMENTS })
     .translate(0, 0, -CORE_LENGTH / 2)
     .rotateY(Math.PI / 2)

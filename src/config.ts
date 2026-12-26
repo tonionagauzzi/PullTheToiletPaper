@@ -2,9 +2,11 @@ export const ROLL_LENGTH = 10
 export const ROLL_RADIUS = 0.055
 export const CORE_RADIUS = 0.02
 export const CORE_THICKNESS = 0.003
+export const CORE_HOLE_RADIUS = CORE_RADIUS - CORE_THICKNESS
+export const CORE_LENGTH = 0.116
 // 隙間が広いと、芯が宙に浮いて見える
 export const HOLDER_GAP = 0.001
-export const HOLDER_BAR_RADIUS = CORE_RADIUS - CORE_THICKNESS - HOLDER_GAP
+export const HOLDER_BAR_RADIUS = CORE_HOLE_RADIUS - HOLDER_GAP
 export const HANGING_LENGTH = 0.12
 // 縦長の画面では、ロールの中心からこの長さだけ下がカメラに写らない
 export const MAX_HANGING_LENGTH = 0.8
@@ -34,6 +36,7 @@ export const BEND_STIFFNESS = 0.1
 export const SURFACE_GAP = 0.002
 export const EXIT_TIME = 0.05
 export const EXIT_LOWER_TIME = 0.02
+export const EXIT_SNAP_ANGLE = 1e-3
 export const SETTLED_SPEED = 0.01
 export const SETTLED_TIME = 0.25
 

@@ -16,11 +16,7 @@ export function fitCamera(camera: PerspectiveCamera, width: number, height: numb
   const distance = Math.max(CAMERA_DISTANCE, MIN_VISIBLE_WIDTH / (2 * Math.tan(halfFov) * aspect))
   const { x, y, z } = CAMERA_TARGET
   camera.aspect = aspect
-  camera.position.set(
-    x + distance * Math.cos(pitch) * Math.sin(yaw),
-    y + distance * Math.sin(pitch),
-    z + distance * Math.cos(pitch) * Math.cos(yaw),
-  )
+  camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw).add(CAMERA_TARGET)
   camera.lookAt(x, y, z)
   // 描画を待たずに、直後の座標の変換で使えるようにする
   camera.updateProjectionMatrix()

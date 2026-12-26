@@ -47,6 +47,7 @@ const loop = new FrameLoop(
   (callback) => requestAnimationFrame(callback),
   (id) => cancelAnimationFrame(id),
   (steps, resumed) => {
+    if (resumed) meter.pause()
     const start = performance.now()
     session.advance(steps)
     const report = meter.record(start, performance.now() - start)
@@ -58,7 +59,6 @@ const loop = new FrameLoop(
       sound.update(monitor.speed, monitor.turned)
     }
     updates.apply()
-    if (session.idle) meter.pause()
     return !session.idle
   },
 )
@@ -75,7 +75,6 @@ attachPointer(canvas, {
     if (plane) session.moveHand(plane.toWorld(at, viewport()))
   },
   up(cancelled) {
-    if (!plane) return
     plane = null
     session.release(cancelled)
   },
@@ -95,7 +94,6 @@ document.addEventListener('visibilitychange', () => {
     sound.suspend()
     // 隠れる前の速さが残っていると、戻って触れたときに、紙が動かなくても音が出る
     monitor.clear()
-    meter.pause()
   } else {
     loop.wake()
     updates.check()

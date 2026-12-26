@@ -4,6 +4,7 @@ import {
   CLOTH_COLUMNS,
   CLOTH_ITERATIONS,
   EXIT_LOWER_TIME,
+  EXIT_SNAP_ANGLE,
   EXIT_TIME,
   GRAVITY,
   MAX_HANGING_LENGTH,
@@ -216,7 +217,7 @@ export class Cloth implements Paper, PaperSurface {
     const time = held && target < this.exitAngle ? EXIT_LOWER_TIME : EXIT_TIME
     this.currentExitAngle += (target - this.exitAngle) * (1 - Math.exp(-this.settings.timeStep / time))
     // 近づけるだけでは 0 にならず、紙が静かになったと判断できない
-    if (target === 0 && this.exitAngle < 1e-3) this.currentExitAngle = 0
+    if (target === 0 && this.exitAngle < EXIT_SNAP_ANGLE) this.currentExitAngle = 0
   }
 
   private predict(): void {
