@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import type { Paper } from '../../src/logic/paper'
 import { Session } from '../../src/logic/session'
 import { fillNoise, PullMonitor, rubFrequencyAt, rubVolumeAt } from '../../src/logic/sound'
+import { FakePaper, point } from './sessionHelpers'
 
 function pull(feed: number, steps: number, frames: number, from = 10) {
   const monitor = new PullMonitor()
@@ -114,7 +114,8 @@ test('記録を消すと、速さも待たせた音も残らず、次に引い�
 })
 
 test('出し切ったあとと新しいロールに戻るときは鳴らず、次のロールは最初と同じ時機に鳴る', () => {
-  const paper: Paper = { settled: true, grab() {}, demand: () => 1, advance() {}, reset() {} }
+  const paper = new FakePaper()
+  paper.wants = 1
   const session = new Session(paper)
   const monitor = new PullMonitor()
   const frames = (count: number) =>
@@ -123,13 +124,13 @@ test('出し切ったあとと新しいロールに戻るときは鳴らず、�
       monitor.advance(session.remaining, 2)
       return { speed: monitor.speed, turned: monitor.turned }
     })
-  session.grab({ x: 0, y: 0.3, z: 0.055 })
+  session.grab(point)
   const first = frames(152)
   expect(session.state).toBe('empty')
   frames(2)
   const silent = frames(93)
   expect(session).toMatchObject({ state: 'ready', remaining: 10 })
   expect(silent.every(({ speed, turned }) => speed === 0 && !turned)).toBe(true)
-  session.grab({ x: 0, y: 0.3, z: 0.055 })
+  session.grab(point)
   expect(frames(152)).toEqual(first)
 })

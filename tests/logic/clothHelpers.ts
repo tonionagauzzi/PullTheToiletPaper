@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { Cloth } from '../../src/logic/cloth'
+import type { Vec3 } from '../../src/logic/paper'
 import { radiusAt } from '../../src/logic/roll'
 import { Session } from '../../src/logic/session'
 
@@ -40,8 +41,8 @@ export function feed(cloth: Cloth, from: number, to: number, step = 0.01): void 
   }
 }
 
-export function rest(cloth: Cloth, remaining: number, steps: number): void {
-  for (let step = 0; step < steps; step++) cloth.advance({ feed: 0, remaining, hand: null })
+export function rest(cloth: Cloth, remaining: number, steps: number, hand: Vec3 | null = null): void {
+  for (let step = 0; step < steps; step++) cloth.advance({ feed: 0, remaining, hand })
 }
 
 export function startSession() {
@@ -49,9 +50,9 @@ export function startSession() {
   return { cloth, session: new Session(cloth) }
 }
 
-export function hang() {
+export function hang(pulls = 3) {
   const { cloth, session } = startSession()
-  for (let pull = 0; pull < 3; pull++) {
+  for (let pull = 0; pull < pulls; pull++) {
     session.grab(cloth.rows()[0])
     session.moveHand({ x: 0, y: -0.44, z: 0.1 })
     session.advance(40)

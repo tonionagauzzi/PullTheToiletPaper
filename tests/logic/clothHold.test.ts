@@ -124,7 +124,7 @@ describe('つかむ', () => {
     const cloth = new Cloth()
     feed(cloth, 10, 9.7)
     cloth.grab(cloth.rows()[15])
-    for (let step = 0; step < 120; step++) cloth.advance({ feed: 0, remaining: 9.7, hand: { x: 0, y: 0.1, z: -0.07 } })
+    rest(cloth, 9.7, 120, { x: 0, y: 0.1, z: -0.07 })
     const held = cloth.rows().reduce((a, b) => (Math.abs(b.y - 0.1) < Math.abs(a.y - 0.1) ? b : a))
     expect(held.y).toBeCloseTo(0.1, 3)
     expect(held.z).toBeGreaterThan(-0.005)

@@ -9,7 +9,7 @@ test('紙が動かなくなっても、出口が手前に戻るまでは静か�
   const cloth = new Cloth()
   const from = cloth.rows()[5]
   cloth.grab(from)
-  for (let step = 0; step < 6; step++) cloth.advance({ feed: 0, remaining: 10, hand: { ...from, y: 0.49 } })
+  rest(cloth, 10, 6, { ...from, y: 0.49 })
   rest(cloth, 10, 1200)
   const before = cloth.rows()
   rest(cloth, 10, 1)

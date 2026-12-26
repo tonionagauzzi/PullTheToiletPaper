@@ -13,37 +13,34 @@ function handAt(from: Vec3, y: number): Vec3 {
   return { x: 0, y, z: from.z - Math.tan(Math.PI / 18) * (y - from.y) }
 }
 
+function mover(from: Vec3, step: (hand: Vec3) => void) {
+  let last = from.y
+  return (y: number, steps: number, onStep = () => {}) => {
+    const start = last
+    for (let count = 1; count <= steps; count++) {
+      last = start + ((y - start) * count) / steps
+      step(handAt(from, last))
+      onStep()
+    }
+  }
+}
+
 function hold(remaining: number, row: number) {
   const cloth = new Cloth()
   feed(cloth, 10, remaining, 0.02)
   if (remaining < 10) rest(cloth, remaining, 300)
   const from = cloth.rows()[row]
   cloth.grab(from)
-  let last = from.y
-  const moveTo = (y: number, steps: number, onStep = () => {}) => {
-    const start = last
-    for (let step = 1; step <= steps; step++) {
-      last = start + ((y - start) * step) / steps
-      cloth.advance({ feed: 0, remaining, hand: handAt(from, last) })
-      onStep()
-    }
-  }
-  return { cloth, from, moveTo }
+  return { cloth, from, moveTo: mover(from, (hand) => cloth.advance({ feed: 0, remaining, hand })) }
 }
 
 function lift({ cloth, session }: { cloth: Cloth; session: Session }, row: number) {
   const from = cloth.rows()[row]
   session.grab(from)
-  let last = from.y
-  const moveTo = (y: number, steps: number, onStep = () => {}) => {
-    const start = last
-    for (let step = 1; step <= steps; step++) {
-      last = start + ((y - start) * step) / steps
-      session.moveHand(handAt(from, last))
-      session.advance(1)
-      onStep()
-    }
-  }
+  const moveTo = mover(from, (hand) => {
+    session.moveHand(hand)
+    session.advance(1)
+  })
   return { from, moveTo }
 }
 
@@ -88,7 +85,7 @@ describe('紙の離れる所', () => {
   test('ロールの手前に離れた手が中心の高さをわずかに越えても、出口は大きく動かない', () => {
     const { cloth } = hold(9.7, 12)
     for (const y of [0.359, 0.361, 0.363]) {
-      for (let step = 0; step < 60; step++) cloth.advance({ feed: 0, remaining: 9.7, hand: { x: 0, y, z: 0.2 } })
+      rest(cloth, 9.7, 60, { x: 0, y, z: 0.2 })
       expect(degrees(cloth)).toBeLessThan(5)
     }
   })

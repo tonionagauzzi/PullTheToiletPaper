@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { radiusAt } from '../../src/logic/roll'
 import { createHolder } from '../../src/view/holder'
 import { createRollMesh } from '../../src/view/rollMesh'
-import { cameraOf } from './viewHelpers'
+import { cameraOf, outwardAt } from './viewHelpers'
 
 test('紙を出すと、ロールが細くなる', () => {
   const roll = createRollMesh()
@@ -20,7 +20,7 @@ test('ロールの表面には紙のほかに何も重ねず、どの向きか�
   update(10, 0)
   object.updateMatrixWorld(true)
   for (let degrees = 0; degrees < 360; degrees += 5) {
-    const outward = new Vector3(0, Math.sin(MathUtils.degToRad(degrees)), Math.cos(MathUtils.degToRad(degrees)))
+    const outward = outwardAt(MathUtils.degToRad(degrees))
     const from = outward.clone().add(new Vector3(0, 0.36, 0))
     const hit = new Raycaster(from, outward.clone().negate()).intersectObject(object)[0]
     expect(hit.object.name, `${degrees} 度`).toBe('paper')

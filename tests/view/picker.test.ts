@@ -3,7 +3,7 @@ import { Cloth } from '../../src/logic/cloth'
 import type { ScreenPoint, Vec3 } from '../../src/logic/paper'
 import { radiusAt } from '../../src/logic/roll'
 import { DragPlane, pickPaper, toScreen, type Viewport } from '../../src/view/picker'
-import { feed, hang, startSession } from '../logic/clothHelpers'
+import { feed, hang } from '../logic/clothHelpers'
 import { cameraOf } from './viewHelpers'
 
 function viewportOf(width: number, height: number): Viewport {
@@ -85,12 +85,8 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
   const viewport = viewportOf(width, height)
 
   function pull(fromY: number, pixels: number): number {
-    const { cloth: paper, session } = startSession()
-    session.grab(paper.rows()[0])
-    session.moveHand({ x: 0, y: -0.44, z: 0.1 })
-    session.advance(40)
-    session.release(true)
-    session.advance(360)
+    const { cloth: paper, session } = hang(1)
+    session.advance(240)
     const before = session.pulled
     const start = { x: toScreen({ x: 0, y: 0.1, z: 0.05 }, viewport).x, y: fromY }
     const grabbed = pickPaper(start, paper.rows(), radiusAt(session.remaining), viewport)!

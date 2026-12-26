@@ -21,10 +21,7 @@ function setup() {
 function boxOf(mesh: Mesh, vertices: Set<number>): Box3 {
   const { position } = mesh.geometry.attributes
   const box = new Box3()
-  for (const v of vertices) {
-    box.min.set(Math.min(box.min.x, position.getX(v)), Math.min(box.min.y, position.getY(v)), Math.min(box.min.z, position.getZ(v)))
-    box.max.set(Math.max(box.max.x, position.getX(v)), Math.max(box.max.y, position.getY(v)), Math.max(box.max.z, position.getZ(v)))
-  }
+  for (const v of vertices) box.expandByPoint(new Vector3().fromBufferAttribute(position, v))
   return box
 }
 

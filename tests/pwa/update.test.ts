@@ -1,10 +1,8 @@
 import type { RegisterSWOptions } from 'virtual:pwa-register'
 import { expect, test, vi } from 'vitest'
-import type { Paper } from '../../src/logic/paper'
 import { Session } from '../../src/logic/session'
 import { Updates } from '../../src/pwa/update'
-
-const point = { x: 0, y: 0.3, z: 0.055 }
+import { FakePaper, point } from '../logic/sessionHelpers'
 
 class FakeWorker extends EventTarget {
   state = 'installed'
@@ -44,14 +42,7 @@ function setup({ controlled = true } = {}) {
   const workers = Object.assign(new EventTarget(), { controller: controlled ? new FakeWorker() : null })
   const activate = vi.fn(async () => {})
   const reload = vi.fn()
-  const paper: Paper & { wants: number } = {
-    settled: true,
-    wants: 0,
-    grab() {},
-    demand: () => paper.wants,
-    advance() {},
-    reset() {},
-  }
+  const paper = new FakePaper()
   const session = new Session(paper)
   const updates = new Updates(
     {

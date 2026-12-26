@@ -1,17 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { Paper, PaperStep, Vec3 } from '../../src/logic/paper'
+import type { PaperStep, Vec3 } from '../../src/logic/paper'
 import { Session } from '../../src/logic/session'
-
-class FakePaper implements Paper {
-  settled = true
-  wants = 0
-  resets = 0
-  steps: PaperStep[] = []
-  grab(_point: Vec3): void {}
-  demand(_hand: Vec3): number { return this.wants }
-  advance(step: PaperStep): void { this.steps.push(step) }
-  reset(): void { this.resets++ }
-}
+import { FakePaper, point } from './sessionHelpers'
 
 class StraightPaper extends FakePaper {
   private held = 0
@@ -19,8 +9,6 @@ class StraightPaper extends FakePaper {
   override demand(hand: Vec3): number { return Math.max(0, 0.36 - hand.y - this.held) }
   override advance(step: PaperStep): void { this.held += step.feed }
 }
-
-const point: Vec3 = { x: 0, y: 0.3, z: 0.055 }
 
 function start(wants: number) {
   const paper = new FakePaper()

@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
 import { MAX_HANGING_LENGTH } from '../../src/config'
 import { Cloth } from '../../src/logic/cloth'
@@ -60,7 +60,7 @@ describe.each([[375, 812], [390, 844], [360, 800], [360, 880], [320, 568], [844,
 
   test('ロールの上端は、画面の上から 8% のステータスバーや切り欠きにかからない', () => {
     for (let degrees = 0; degrees < 360; degrees += 10) {
-      const angle = (degrees * Math.PI) / 180
+      const angle = MathUtils.degToRad(degrees)
       for (const x of [-0.057, 0.057]) {
         const { y } = at(x, 0.36 + 0.055 * Math.sin(angle), 0.055 * Math.cos(angle))
         expect(y).toBeGreaterThan(STATUS_BAR_HEIGHT)

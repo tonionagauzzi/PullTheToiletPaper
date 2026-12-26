@@ -5,7 +5,7 @@ import { radiusAt, rotationAt } from '../../src/logic/roll'
 import { createPaperMesh } from '../../src/view/paperMesh'
 import { createRollMesh } from '../../src/view/rollMesh'
 import { feed } from '../logic/clothHelpers'
-import { cameraOf } from './viewHelpers'
+import { cameraOf, outwardAt } from './viewHelpers'
 
 const LENGTHS = [10, 9.99, 9.943, 9.7, 7.31, 5, 2.047, 0.5, 0.05, 0.001]
 // 模様の切れ目はちょうど出口にあるので、わずかに上を測る
@@ -21,7 +21,7 @@ function setup() {
     map.updateMatrix()
   }
   const hitAt = (angle: number, x = 0) => {
-    const outward = new Vector3(0, Math.sin(angle), Math.cos(angle))
+    const outward = outwardAt(angle)
     const from = new Vector3(x, 0.36, 0).add(outward)
     const uv = new Raycaster(from, outward.clone().negate()).intersectObject(paper)[0].uv!
     return uv.clone().applyMatrix3(map.matrix)
@@ -185,7 +185,7 @@ test.each([10, 5, 0.1])('残り %d m で紙を持ち上げて下ろし、離し�
     paper.update()
     show(remaining, cloth.exitAngle)
     furthest = Math.max(furthest, cloth.exitAngle)
-    const outward = new Vector3(0, Math.sin(cloth.exitAngle), Math.cos(cloth.exitAngle))
+    const outward = outwardAt(cloth.exitAngle)
     const exit = outward.clone().multiplyScalar(radiusAt(remaining)).add(new Vector3(0, 0.36, 0))
     expect(Math.abs(lengthAt(cloth.exitAngle + JUST_ABOVE) - topLength())).toBeLessThan(0.0001)
     expect(top(2).distanceTo(exit)).toBeLessThan(1e-6)
