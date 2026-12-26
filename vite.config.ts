@@ -5,6 +5,7 @@ const base = '/PullTheToiletPaper/'
 
 export default defineConfig({
   base,
+  build: { chunkSizeWarningLimit: 700 },
   plugins: [
     VitePWA({
       registerType: 'prompt',
