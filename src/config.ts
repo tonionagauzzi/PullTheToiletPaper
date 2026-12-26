@@ -34,9 +34,6 @@ export const SETTLED_TIME = 0.25
 export const SEAM_INTERVAL = 0.228
 // 紙の端や出口に重ねると、最初の状態で継ぎ目に見える
 export const FIRST_SEAM = SEAM_INTERVAL / 4
-// 垂れた紙はロールから浮いているので、カメラからは、紙の上端がこの長さだけ下と左にずれた表面に重なって見える
-export const EXIT_OVERLAP_DOWN = 0.0007
-export const EXIT_OVERLAP_LEFT = 0.00125
 export const SEAM_STRENGTH = 0.12
 
 export const ROLL_HEIGHT = 0.36

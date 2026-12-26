@@ -12,14 +12,7 @@ import {
   RingGeometry,
   Shape,
 } from 'three'
-import {
-  CORE_RADIUS,
-  EXIT_OVERLAP_DOWN,
-  EXIT_OVERLAP_LEFT,
-  PAPER_WIDTH,
-  ROLL_HEIGHT,
-  ROLL_RADIUS,
-} from '../config'
+import { CORE_RADIUS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
 import { lengthAtExit, radiusAt, rotationAt } from '../logic/roll'
 import { seamRepeats } from '../logic/seam'
 import { PAPER_COLOR } from './paperMesh'
@@ -39,7 +32,6 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
   object.position.y = ROLL_HEIGHT
 
   const seams = createSeamTexture()
-  seams.offset.x = EXIT_OVERLAP_LEFT / PAPER_WIDTH
   const faceMaterial = new MeshLambertMaterial({ color: PAPER_COLOR })
   const spiralMaterial = new MeshLambertMaterial({ color: SPIRAL_COLOR })
 
@@ -68,12 +60,10 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
       paper.visible = remaining > 0
       paper.scale.set(1, radius, radius)
       // 模様の切れ目を出口に置いたままにするため、表面は回さず模様だけを動かす
-      paper.rotation.x = EXIT_OVERLAP_DOWN / radius
       seams.offset.y = seamRepeats(lengthAtExit(remaining))
       seams.repeat.y = seamRepeats(2 * Math.PI * radius)
       ends.visible = paper.visible
-      ends.rotation.x = paper.rotation.x
-      for (const mesh of spirals) mesh.rotation.x = rotationAt(remaining) - ends.rotation.x
+      for (const mesh of spirals) mesh.rotation.x = rotationAt(remaining)
       resizeFace(face, radius)
       trimSpiral(spiral, radius)
     },

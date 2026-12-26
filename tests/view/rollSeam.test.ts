@@ -8,8 +8,8 @@ import { createRollMesh } from '../../src/view/rollMesh'
 import { feed } from '../logic/clothHelpers'
 
 const LENGTHS = [10, 9.99, 9.943, 9.7, 7.31, 5, 2.047, 0.5, 0.05, 0.001]
-// 紙がロールから 2 mm 浮いている分、斜め上から見た出口は少し下に重なる
-const OVERLAP = 0.0007
+// 模様の切れ目はちょうど出口にあるので、わずかに上を測る
+const JUST_ABOVE = 0.00001
 
 function setup() {
   const roll = createRollMesh()
@@ -49,7 +49,7 @@ test('出口では、ロールの表面と垂れた紙の上端が、紙の同�
     paper.update()
     show(remaining)
     const angle = 0.001
-    const beyond = angle * radiusAt(remaining) + OVERLAP
+    const beyond = angle * radiusAt(remaining)
     expect(Math.abs(lengthAt(angle) - beyond - topLength()), `残り ${remaining} m`).toBeLessThan(0.0001)
   }
 })
@@ -59,15 +59,15 @@ test('行を送り出す前後でも、出口の模様の位置は出した長�
   const { cloth, paper, topLength } = hangingPaper()
   show(10)
   paper.update()
-  const start = lengthAt(0)
+  const start = lengthAt(JUST_ABOVE)
   const rows = cloth.rowCount
   for (let step = 1; step <= 60; step++) {
     const remaining = 10 - 0.003 * step
     cloth.advance({ feed: 0.003, remaining, hand: null })
     paper.update()
     show(remaining)
-    expect(lengthAt(0) - start).toBeCloseTo(0.003 * step, 5)
-    expect(lengthAt(0) - topLength()).toBeCloseTo(OVERLAP, 5)
+    expect(lengthAt(JUST_ABOVE) - start).toBeCloseTo(0.003 * step, 5)
+    expect(lengthAt(JUST_ABOVE) - topLength()).toBeCloseTo(0, 5)
   }
   expect(cloth.rowCount).toBeGreaterThan(rows + 5)
 })
@@ -121,7 +121,7 @@ test('破線の向きと並びは、ロールと垂れた紙で同じになる',
   paper.update()
   show(10)
   const { position, uv } = mesh.geometry.attributes
-  for (let c = 1; c < 4; c++) expect(Math.abs(hitAt(0.5, position.getX(c)).x - uv.getX(c)) * 0.114).toBeLessThan(0.0015)
+  for (let c = 1; c < 4; c++) expect(Math.abs(hitAt(0.5, position.getX(c)).x - uv.getX(c)) * 0.114).toBeLessThan(0.0002)
   const hangingMap = (mesh.material as MeshLambertMaterial).map as DataTexture
   expect(map.image.data).toEqual(hangingMap.image.data)
   expect(map.wrapT).toBe(hangingMap.wrapT)

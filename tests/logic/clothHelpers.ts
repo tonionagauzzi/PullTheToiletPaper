@@ -29,7 +29,7 @@ export function expectOutsideObstacles(cloth: Cloth, remaining: number): void {
   for (const [x, y, z] of surfaceOf(cloth).all) {
     expect(Number.isFinite(x + y + z)).toBe(true)
     expect(z).toBeGreaterThan(-0.08)
-    if (remaining > 0) expect(Math.hypot(y - 0.36, z)).toBeGreaterThan(radiusAt(remaining))
+    if (remaining > 0) expect(Math.hypot(y - 0.36, z)).toBeGreaterThan(radiusAt(remaining) - 1e-6)
   }
 }
 

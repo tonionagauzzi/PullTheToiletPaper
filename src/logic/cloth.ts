@@ -112,11 +112,11 @@ export class Cloth implements Paper, PaperSurface {
     const { positions } = this
     let line = 0
     if (this.remaining > 0) {
-      const surface = this.surface()
+      const radius = radiusAt(this.remaining)
       for (let c = 0; c < columns; c++) {
         points[c * 3] = this.columnX(c)
         points[c * 3 + 1] = ROLL_HEIGHT
-        points[c * 3 + 2] = surface
+        points[c * 3 + 2] = radius
       }
       lengths[0] = this.distanceOf(0)
       line = 1
@@ -127,6 +127,11 @@ export class Cloth implements Paper, PaperSurface {
       for (let i = 0; i < columns * 3; i++) points[to + i] = positions[from + i]
       lengths[line] = row * ROW_SPACING
       line++
+    }
+    if (this.remaining > 0) {
+      // 上端だけをロールに付けると、行を送り出すたびに段差が現れる
+      const lift = SURFACE_GAP * (1 - this.distanceOf(this.exitRow) / ROW_SPACING)
+      for (let c = 0; c < columns; c++) points[(columns + c) * 3 + 2] -= lift
     }
     return line
   }

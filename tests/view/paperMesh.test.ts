@@ -33,7 +33,7 @@ test('出口から先端まで、紙の幅で張り、手前を向く', () => {
   expect(max.y).toBeCloseTo(0.36, 6)
   expect(min.y).toBeCloseTo(0.24, 6)
   expect(max.x - min.x).toBeCloseTo(0.114, 6)
-  for (const v of drawn()) expect(mesh.geometry.attributes.normal.getZ(v)).toBeCloseTo(1, 5)
+  for (const v of drawn()) expect(mesh.geometry.attributes.normal.getZ(v)).toBeGreaterThan(0.99)
 })
 
 test('出口と紙の上端の間が空かず、行を送り出しても上端の高さが変わらない', () => {
@@ -104,7 +104,7 @@ test('まっすぐ垂れた紙の三角形は、表が手前を向く', () => {
   // 出口と最初の行は同じ高さにあり、その間の三角形はつぶれて向きがない
   const visible = triangles.filter((triangle) => triangle.getArea() > 1e-6)
   expect(visible).toHaveLength(48)
-  for (const triangle of visible) expect(triangle.getNormal(new Vector3()).z).toBeCloseTo(1, 5)
+  for (const triangle of visible) expect(triangle.getNormal(new Vector3()).z).toBeGreaterThan(0.99)
 })
 
 test('最初のミシン目は紙の先端から 5.7 cm にある、太さ約 1.8 mm の薄い破線になる', () => {
