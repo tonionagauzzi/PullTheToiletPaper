@@ -27,8 +27,10 @@ async function start() {
   const page = Object.assign(new EventTarget(), { querySelector: () => canvas, hidden: false })
   vi.stubGlobal('document', page)
   vi.stubGlobal('window', new EventTarget())
-  vi.stubGlobal('location', { search: '', reload() {} })
-  vi.stubGlobal('navigator', { serviceWorker: Object.assign(new EventTarget(), { controller: {} }) })
+  const reload = vi.fn()
+  const workers = Object.assign(new EventTarget(), { controller: new EventTarget() })
+  vi.stubGlobal('location', { search: '', reload })
+  vi.stubGlobal('navigator', { serviceWorker: workers })
   vi.stubGlobal('ResizeObserver', class { observe() {} })
   vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => {
     requested = callback
@@ -55,7 +57,12 @@ async function start() {
     }
     return requested === null
   }
-  return { touch, show, frames }
+  const register = (state: object) => {
+    const registration = Object.assign(new EventTarget(), { active: {}, update: vi.fn(async () => {}), ...state })
+    sw.options.onRegisteredSW!('sw.js', registration as unknown as ServiceWorkerRegistration)
+    return registration
+  }
+  return { touch, show, frames, reload, workers, register }
 }
 
 beforeEach(() => {
@@ -64,9 +71,8 @@ beforeEach(() => {
 })
 
 test('画面に戻ったときだけ、更新を確認する', async () => {
-  const { show } = await start()
-  const update = vi.fn(async () => {})
-  sw.options.onRegisteredSW!('sw.js', { update } as unknown as ServiceWorkerRegistration)
+  const { show, register } = await start()
+  const { update } = register({})
   show(false)
   expect(update).not.toHaveBeenCalled()
   show(true)
@@ -74,9 +80,9 @@ test('画面に戻ったときだけ、更新を確認する', async () => {
 })
 
 test('つかんでいる間に見つかった版は、引き出さずに離した次のフレームで切り替える', async () => {
-  const { touch, frames } = await start()
+  const { touch, frames, register } = await start()
   touch('pointerdown')
-  sw.options.onNeedRefresh!()
+  register({ waiting: new EventTarget() })
   expect(activate).not.toHaveBeenCalled()
   touch('pointercancel')
   frames(1)
@@ -84,12 +90,20 @@ test('つかんでいる間に見つかった版は、引き出さずに離し�
 })
 
 test('途中まで引き出して描画が止まっても、切り替えない', async () => {
-  const { touch, frames } = await start()
+  const { touch, frames, register } = await start()
   touch('pointerdown')
   touch('pointermove', 700)
   frames(30)
   touch('pointercancel')
-  sw.options.onNeedRefresh!()
+  register({ waiting: new EventTarget() })
   expect(frames(3000)).toBe(true)
   expect(activate).not.toHaveBeenCalled()
+})
+
+test('手つかずの間に新しい版が有効になったら、画面を再読み込みする', async () => {
+  const { reload, workers } = await start()
+  workers.controller = Object.assign(new EventTarget(), { state: 'activated' })
+  expect(reload).not.toHaveBeenCalled()
+  workers.dispatchEvent(new Event('controllerchange'))
+  expect(reload).toHaveBeenCalledTimes(1)
 })

@@ -18,17 +18,9 @@ export class Updates {
     this.ports = ports
     this.isFresh = isFresh
     this.activate = ports.register({
-      onNeedRefresh: () => {
-        this.gate.find()
-        this.apply()
-        // Service Worker の管理下にない画面には、切り替わりの通知が届かない
-        if (!ports.workers?.controller) this.reloadOnceActivated(this.registration?.waiting)
-      },
       // 渡さないと、遊んでいる途中でもライブラリーが再読み込みする
       onNeedReload() {},
-      onRegisteredSW: (_url, registration) => {
-        this.registration = registration
-      },
+      onRegisteredSW: (_url, registration) => this.watch(registration),
     })
     // ほかの画面がすぐに切り替えると、ライブラリーは onNeedReload を呼ばない
     ports.workers?.addEventListener('controllerchange', () => this.reloadOnceActivated(ports.workers?.controller))
@@ -41,8 +33,30 @@ export class Updates {
   }
 
   check(): void {
+    // 通知を受け取れなかった版があっても、戻ったときに見つける
+    this.findWaiting()
     // オフラインでは失敗するが、次に画面に戻ったときにまた試す
     this.registration?.update().catch(() => {})
+  }
+
+  // ライブラリーの onNeedRefresh は、インストールに一度失敗すると、次の版が見つかっても呼ばれないことがある
+  private watch(registration: ServiceWorkerRegistration | undefined): void {
+    this.registration = registration
+    const watchInstalling = () =>
+      registration?.installing?.addEventListener('statechange', () => this.findWaiting())
+    registration?.addEventListener('updatefound', watchInstalling)
+    watchInstalling()
+    this.findWaiting()
+  }
+
+  private findWaiting(): void {
+    const { waiting, active } = this.registration ?? {}
+    // 初回のインストールでも、有効になる前に一度待機する
+    if (!waiting || !active) return
+    this.gate.find()
+    this.apply()
+    // Service Worker の管理下にない画面には、切り替わりの通知が届かない
+    if (!this.ports.workers?.controller) this.reloadOnceActivated(waiting)
   }
 
   // 有効になる前に再読み込みすると、終わるまで 1 秒ほど紙を引けてしまい、その長さが失われる
