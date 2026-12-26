@@ -12,9 +12,18 @@ import {
   RingGeometry,
   Shape,
 } from 'three'
-import { CORE_RADIUS, PAPER_WIDTH, ROLL_HEIGHT, ROLL_RADIUS } from '../config'
-import { radiusAt, rotationAt } from '../logic/roll'
+import {
+  CORE_RADIUS,
+  EXIT_OVERLAP_DOWN,
+  EXIT_OVERLAP_LEFT,
+  PAPER_WIDTH,
+  ROLL_HEIGHT,
+  ROLL_RADIUS,
+} from '../config'
+import { lengthAtExit, radiusAt, rotationAt } from '../logic/roll'
+import { seamRepeats } from '../logic/seam'
 import { PAPER_COLOR } from './paperMesh'
+import { createSeamTexture } from './seamTexture'
 
 const SEGMENTS = 48
 const CORE_LENGTH = 0.116
@@ -29,20 +38,23 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
   const object = new Group()
   object.position.y = ROLL_HEIGHT
 
-  const paperMaterial = new MeshLambertMaterial({ color: PAPER_COLOR })
+  const seams = createSeamTexture()
+  seams.offset.x = EXIT_OVERLAP_LEFT / PAPER_WIDTH
+  const faceMaterial = new MeshLambertMaterial({ color: PAPER_COLOR })
   const spiralMaterial = new MeshLambertMaterial({ color: SPIRAL_COLOR })
 
   const paper = new Mesh(
-    new CylinderGeometry(1, 1, PAPER_WIDTH, SEGMENTS, 1, true).rotateZ(Math.PI / 2),
-    paperMaterial,
+    createSurface(),
+    new MeshLambertMaterial({ color: PAPER_COLOR, map: seams }),
   )
   paper.name = 'paper'
 
   const face = new RingGeometry(CORE_RADIUS, ROLL_RADIUS, SEGMENTS).rotateY(Math.PI / 2)
   const spiral = createSpiral()
+  const spirals = [1, -1].map(() => new Mesh(spiral, spiralMaterial))
   const ends = new Group()
   ends.name = 'ends'
-  ends.add(...[1, -1].map((side) => createEnd(face, paperMaterial, spiral, spiralMaterial, side)))
+  ends.add(...spirals.map((mesh, i) => createEnd(new Mesh(face, faceMaterial), mesh, i === 0 ? 1 : -1)))
 
   object.add(paper, ends, createCore())
 
@@ -52,13 +64,25 @@ export function createRollMesh(): { readonly object: Object3D; update(remaining:
       const radius = radiusAt(remaining)
       paper.visible = remaining > 0
       paper.scale.set(1, radius, radius)
-      paper.rotation.x = rotationAt(remaining)
+      // 模様の切れ目を出口に置いたままにするため、表面は回さず模様だけを動かす
+      paper.rotation.x = EXIT_OVERLAP_DOWN / radius
+      seams.offset.y = seamRepeats(lengthAtExit(remaining))
+      seams.repeat.y = seamRepeats(2 * Math.PI * radius)
       ends.visible = paper.visible
       ends.rotation.x = paper.rotation.x
+      for (const mesh of spirals) mesh.rotation.x = rotationAt(remaining) - ends.rotation.x
       resizeFace(face, radius)
       trimSpiral(spiral, radius)
     },
   }
+}
+
+function createSurface(): BufferGeometry {
+  const geometry = new CylinderGeometry(1, 1, PAPER_WIDTH, SEGMENTS, 1, true).rotateZ(Math.PI / 2)
+  const { uv } = geometry.attributes
+  // 垂れた紙と同じく、横を紙の幅、縦を紙の長さに合わせる
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getY(i), uv.getX(i))
+  return geometry
 }
 
 function createCore(): Mesh {
@@ -72,23 +96,15 @@ function createCore(): Mesh {
   return core
 }
 
-function createEnd(
-  face: BufferGeometry,
-  faceMaterial: MeshLambertMaterial,
-  spiral: BufferGeometry,
-  spiralMaterial: MeshLambertMaterial,
-  side: number,
-): Object3D {
-  const faceMesh = new Mesh(face, faceMaterial)
-  faceMesh.name = 'end'
-  const spiralMesh = new Mesh(spiral, spiralMaterial)
-  spiralMesh.name = 'spiral'
-  spiralMesh.position.x = SPIRAL_LIFT
+function createEnd(face: Mesh, spiral: Mesh, side: number): Object3D {
+  face.name = 'end'
+  spiral.name = 'spiral'
+  spiral.position.x = SPIRAL_LIFT
 
   const end = new Group()
   end.position.x = (side * PAPER_WIDTH) / 2
   end.scale.x = side
-  end.add(faceMesh, spiralMesh)
+  end.add(face, spiral)
   return end
 }
 

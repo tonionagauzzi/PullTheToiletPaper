@@ -1,4 +1,4 @@
-import { CORE_RADIUS, DRAG_TIME, FRICTION, ROLL_LENGTH, ROLL_RADIUS } from '../config'
+import { CORE_RADIUS, DRAG_TIME, FRICTION, HANGING_LENGTH, ROLL_LENGTH, ROLL_RADIUS } from '../config'
 
 function areaPerLength(length: number): number {
   return (ROLL_RADIUS ** 2 - CORE_RADIUS ** 2) / length
@@ -10,6 +10,10 @@ export function radiusAt(remaining: number, length = ROLL_LENGTH): number {
 
 export function rotationAt(remaining: number, length = ROLL_LENGTH): number {
   return (2 * (ROLL_RADIUS - radiusAt(remaining, length))) / areaPerLength(length)
+}
+
+export function lengthAtExit(remaining: number): number {
+  return HANGING_LENGTH + ROLL_LENGTH - remaining
 }
 
 export function coast(speed: number, dt: number): { speed: number; distance: number } {

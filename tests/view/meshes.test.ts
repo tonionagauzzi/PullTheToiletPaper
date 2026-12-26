@@ -1,16 +1,17 @@
 import { MathUtils, type Mesh, type Object3D, Raycaster, Vector3 } from 'three'
 import { expect, test } from 'vitest'
-import { radiusAt } from '../../src/logic/roll'
+import { radiusAt, rotationAt } from '../../src/logic/roll'
 import { createCamera, fitCamera } from '../../src/view/camera'
 import { createHolder } from '../../src/view/holder'
 import { createRollMesh } from '../../src/view/rollMesh'
 
-test('紙を出すと、ロールの手前の面が下へ動き、細くなる', () => {
+test('紙を出すと、端の面の渦の手前側が下へ動き、ロールが細くなる', () => {
   const roll = createRollMesh()
   const paper = roll.object.getObjectByName('paper')!
+  const spiral = roll.object.getObjectByName('spiral')!
   const front = () => {
     roll.object.updateMatrixWorld(true)
-    return paper.localToWorld(new Vector3(0, 0, 1))
+    return spiral.localToWorld(new Vector3(0, 0, 0.055))
   }
   roll.update(10)
   expect(front().y).toBeCloseTo(0.36, 6)
@@ -31,7 +32,7 @@ test('出し切ると紙が消えて芯だけが残り、戻すと紙が現れ�
   expect(roll.object.getObjectByName('paper')!.visible).toBe(true)
 })
 
-test('ロールの表面には線がなく、どの向きから見ても紙だけがある', () => {
+test('ロールの表面には紙のほかに何も重ねず、どの向きから見ても紙だけがある', () => {
   const { object, update } = createRollMesh()
   update(10)
   object.updateMatrixWorld(true)
@@ -58,13 +59,20 @@ test.each([10, 5, 0.1])('残り %d m のとき、端の面は芯の外側から�
   expect(hitFromRight(roll.object, radius + 0.001, 0)).toBeUndefined()
 })
 
-test('端の面の渦は紙と一緒に回り、細くなった紙からはみ出さない', () => {
+test('左右の端の面の渦はロールの回転に合わせて回り、細くなった紙からはみ出さない', () => {
   const roll = createRollMesh()
-  const paper = roll.object.getObjectByName('paper')!
-  const spiral = roll.object.getObjectByName('spiral') as Mesh
+  const spirals = roll.object.getObjectsByProperty('name', 'spiral') as Mesh[]
+  const [spiral] = spirals
+  expect(spirals).toHaveLength(2)
   for (const remaining of [10, 7, 3, 0.5]) {
     roll.update(remaining)
-    expect(spiral.parent!.parent!.rotation.x).toBe(paper.rotation.x)
+    roll.object.updateMatrixWorld(true)
+    const angle = rotationAt(remaining)
+    for (const { matrixWorld } of spirals) {
+      const front = new Vector3(0, 0, 1).applyMatrix4(matrixWorld)
+      expect(front.y - 0.36).toBeCloseTo(-Math.sin(angle), 6)
+      expect(front.z).toBeCloseTo(Math.cos(angle), 6)
+    }
     const { position } = spiral.geometry.attributes
     const index = spiral.geometry.index!
     const { start, count } = spiral.geometry.drawRange

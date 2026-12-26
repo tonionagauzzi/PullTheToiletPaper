@@ -22,7 +22,7 @@ import {
   WALL_Z,
 } from '../config'
 import type { Paper, PaperStep, PaperSurface, Vec3 } from './paper'
-import { radiusAt } from './roll'
+import { lengthAtExit, radiusAt } from './roll'
 
 export interface ClothSettings {
   readonly columns: number
@@ -470,12 +470,12 @@ export class Cloth implements Paper, PaperSurface {
 
   // 足し込むと誤差がたまるので、残りの長さから毎回求める
   private distanceOf(row: number): number {
-    return HANGING_LENGTH + ROLL_LENGTH - this.remaining - row * ROW_SPACING
+    return lengthAtExit(this.remaining) - row * ROW_SPACING
   }
 
   private lastFreeRow(): number {
     // 長さが間隔の倍数のとき、浮動小数点の誤差で最後の行が抜けるのを防ぐ
-    const row = Math.floor((HANGING_LENGTH + ROLL_LENGTH - this.remaining) / ROW_SPACING + 1e-6)
+    const row = Math.floor(lengthAtExit(this.remaining) / ROW_SPACING + 1e-6)
     return Math.min(LAST_ROW, row)
   }
 

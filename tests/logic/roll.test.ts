@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { coast, radiusAt, rotationAt } from '../../src/logic/roll'
+import { coast, lengthAtExit, radiusAt, rotationAt } from '../../src/logic/roll'
 
 describe('半径と回転角', () => {
   test('新品は 0.055 m、残り 5 m で約 0.04138 m、出し切ると芯の 0.02 m になる', () => {
@@ -24,6 +24,12 @@ describe('半径と回転角', () => {
     expect(radiusAt(length, length)).toBeCloseTo(0.055, 10)
     expect(radiusAt(0, length)).toBeCloseTo(0.02, 10)
   })
+})
+
+test('出口にある紙の位置は、最初から垂れている 0.12 m に、引き出した長さを足した値になる', () => {
+  expect(lengthAtExit(10)).toBeCloseTo(0.12, 10)
+  expect(lengthAtExit(9.97)).toBeCloseTo(0.15, 10)
+  expect(lengthAtExit(0)).toBeCloseTo(10.12, 10)
 })
 
 describe('勢いの減衰', () => {
